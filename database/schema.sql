@@ -689,3 +689,50 @@ SELECT * FROM (VALUES
   ('home-tile-6', 5, 'Made to Measure', '/CustomClothing', 'https://images.pexels.com/photos/14664890/pexels-photo-14664890.jpeg?auto=compress&cs=tinysrgb&w=360&h=360&fit=crop', 'Man in a black kurta with gold embroidery')
 ) AS t(id, position, name, link, image, alt)
 WHERE NOT EXISTS (SELECT 1 FROM home_tiles);
+
+-- Visitors & AI (Admin -> Visitors & AI). No IP addresses are stored: a visitor id is a
+-- one-day hash, location is approximate (country/region/city).
+CREATE TABLE IF NOT EXISTS site_visits (
+    id BIGSERIAL PRIMARY KEY,
+    created_date TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    visitor_hash VARCHAR(64),
+    user_id VARCHAR(36),
+    path VARCHAR(500),
+    referrer_host VARCHAR(255),
+    utm_source VARCHAR(100),
+    utm_medium VARCHAR(100),
+    utm_campaign VARCHAR(100),
+    ai_source VARCHAR(40),
+    country VARCHAR(2),
+    region VARCHAR(80),
+    city VARCHAR(120),
+    device VARCHAR(20),
+    browser VARCHAR(40),
+    os VARCHAR(40)
+);
+CREATE INDEX IF NOT EXISTS site_visits_date_idx ON site_visits (created_date);
+CREATE TABLE IF NOT EXISTS bot_visits (
+    id BIGSERIAL PRIMARY KEY,
+    created_date TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    bot VARCHAR(40) NOT NULL,
+    company VARCHAR(40),
+    purpose VARCHAR(20),
+    path VARCHAR(500)
+);
+CREATE INDEX IF NOT EXISTS bot_visits_date_idx ON bot_visits (created_date);
+CREATE TABLE IF NOT EXISTS login_events (
+    id BIGSERIAL PRIMARY KEY,
+    created_date TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    user_id VARCHAR(36),
+    login VARCHAR(255),
+    role VARCHAR(30),
+    success BOOLEAN NOT NULL,
+    reason VARCHAR(40),
+    country VARCHAR(2),
+    region VARCHAR(80),
+    city VARCHAR(120),
+    device VARCHAR(20),
+    browser VARCHAR(40),
+    os VARCHAR(40)
+);
+CREATE INDEX IF NOT EXISTS login_events_date_idx ON login_events (created_date);

@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { API_URL } from "@/api/apiClient";
 import Layout from "./Layout.jsx";
 
 import Home from "./Home";
@@ -201,10 +202,36 @@ function ScrollToTop() {
     return null;
 }
 
+// Visitors & AI: tell the server which page was opened, and on the first page where the visitor
+// came from (e.g. chatgpt.com). Skipped when the browser asks not to be tracked (Global Privacy Control).
+let firstPage = true;
+function VisitTracker() {
+    const { pathname, search } = useLocation();
+    useEffect(() => {
+        if (navigator.globalPrivacyControl) return;
+        const params = new URLSearchParams(search);
+        const body = {
+            path: pathname,
+            referrer: firstPage ? document.referrer : '',
+            utm: { source: params.get('utm_source'), medium: params.get('utm_medium'), campaign: params.get('utm_campaign') }
+        };
+        firstPage = false;
+        const token = localStorage.getItem('token');
+        fetch(`${API_URL}/visitors/track`, {
+            method: 'POST',
+            keepalive: true,
+            headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+            body: JSON.stringify(body)
+        }).catch(() => {});
+    }, [pathname]);
+    return null;
+}
+
 export default function Pages() {
     return (
         <Router>
             <ScrollToTop />
+            <VisitTracker />
             <PagesContent />
         </Router>
     );

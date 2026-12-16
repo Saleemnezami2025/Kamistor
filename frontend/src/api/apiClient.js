@@ -521,6 +521,11 @@ export const styleProfiles = {
   }
 };
 
+// Visitors & AI (Admin)
+export const visitors = {
+  summary: async (days = 30) => (await api.get('/visitors/summary', { params: { days } })).data
+};
+
 // Home page category circles (Admin -> Homepage)
 export const homeTiles = {
   list: async () => (await api.get('/home-tiles')).data,

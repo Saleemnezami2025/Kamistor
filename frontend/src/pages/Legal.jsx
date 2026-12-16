@@ -19,7 +19,9 @@ const PAGES = {
         "Size-finder measurements are saved only on your own device, not on our servers.",
         "Fitting room photos are processed inside your browser and are not uploaded to us. If you choose the optional AI fitting room (only when offered), the photo is sent to our provider FASHN to create the image, after you agree.",
         "Reviews, wishlist and messages you send us.",
-        "For sellers and tailors who apply to work with us: identity and tax documents (photo ID, seller's permit, W-9) and payout details. These are encrypted and only the Kamistor team can see them."
+        "For sellers and tailors who apply to work with us: identity and tax documents (photo ID, seller's permit, W-9) and payout details. These are encrypted and only the Kamistor team can see them.",
+        "Visit statistics: which pages are opened, the website or app that sent you (for example a search engine or an AI assistant), your approximate location (city and country, worked out from your internet connection), and your device type and browser. We do not store your IP address, and the visitor id we use changes every day so it cannot follow you over time. If your browser sends a Global Privacy Control signal, we don't count your visit.",
+        "Sign-ins: when you sign in, we record the time, your approximate city and country, and your device and browser, to protect your account and spot sign-ins that aren't you."
       ]],
       ["What we don't collect", [
         "We never see or store your full card number — payments are handled by Stripe.",

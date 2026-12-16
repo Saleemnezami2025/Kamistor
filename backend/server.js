@@ -31,6 +31,10 @@ app.use('/api/auth/register', rateLimit({ windowMs: 60 * 60 * 1000, max: 10 }));
 app.use(['/api/auth/forgot-password', '/api/auth/reset-password'], rateLimit({ windowMs: 60 * 60 * 1000, max: 8 }));
 // Only the public forms are limited — the admin reading the inbox is not
 app.post(['/api/messages/contact', '/api/messages/newsletter', '/api/messages/stock-alert', '/api/messages/report-listing'], rateLimit({ windowMs: 60 * 60 * 1000, max: 15 }));
+app.post('/api/visitors/track', rateLimit({ windowMs: 60 * 60 * 1000, max: 600 }));
+
+// Count AI crawlers (GPTBot, ClaudeBot, PerplexityBot...) reading pages, llms.txt and the sitemap
+app.use(require('./utils/visitors').botWatcher);
 app.post('/api/orders', rateLimit({ windowMs: 60 * 60 * 1000, max: 30 }));
 app.post('/api/custom-orders', rateLimit({ windowMs: 60 * 60 * 1000, max: 15 }));
 
@@ -61,8 +65,11 @@ app.use('/api/payouts', require('./routes/payouts'));
 app.use('/api/notifications', require('./routes/notifications'));
 app.use('/api/admin', require('./routes/adminOverview'));
 app.use('/api/home-tiles', require('./routes/homeTiles'));
+app.use('/api/visitors', require('./routes/visitors'));
 
 // Sitemap, product feed and (when the site is built) crawler-readable pages for every address
+// AI assistants' guide to the store: /llms.txt and /llms-full.txt (built live from the database)
+require('./seo/llms').mountLlms(app);
 const servingSite = require('./seo').mountSeo(app);
 require('./utils/slug').backfillProductSlugs().catch(error => console.error('Slug backfill failed:', error.message));
 // Automatic emails: back in stock, cart reminders, review requests, delay notices

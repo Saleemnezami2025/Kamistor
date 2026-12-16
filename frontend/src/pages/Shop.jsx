@@ -10,6 +10,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { SlidersHorizontal, ShoppingBag, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import OutfitBuilderModal from "@/components/OutfitBuilderModal";
+import CATEGORY_PAGES from "@/content/categoryCopy.json";
+import { faqJsonLd } from "@/content/faqs";
 
 export default function Shop() {
   const location = useLocation();
@@ -136,8 +138,11 @@ export default function Shop() {
     all: { title: "All clothing", blurb: "Everything from Kamistor, Sacramento — women, men and kids." }
   };
   const copy = CATEGORY_COPY[category] || CATEGORY_COPY.all;
+  // Keyword-researched copy for this collection (title, intro, questions)
+  const page = (subcategory && CATEGORY_PAGES[`${category}/${subcategory}`]) || (!subcategory && CATEGORY_PAGES[category]) || null;
+  const pageFaqs = (page?.faqs || []).map(([question, answer]) => ({ question, answer }));
   const displayTitle = searchTerm ? `Search: "${searchTerm}"` :
-                      subcategoryName ? subcategoryName : copy.title;
+                      page?.h1 ? page.h1 : subcategoryName ? subcategoryName : copy.title;
   const seoPath = categoryUrl(category, subcategory);
 
   if (unknownPage) {
@@ -180,15 +185,16 @@ export default function Shop() {
   return (
     <div className="min-h-screen bg-cream">
       <Seo
-        title={`${displayTitle} | Kamistor Sacramento`}
-        description={`Shop ${displayTitle.toLowerCase()} at Kamistor, a Sacramento, California clothing store. ${copy.blurb} Free US shipping over $50.`}
+        title={!searchTerm && page?.title ? page.title : `${displayTitle} | Kamistor Sacramento`}
+        description={!searchTerm && page?.description ? page.description : `Shop ${displayTitle.toLowerCase()} at Kamistor, a Sacramento, California clothing store. ${copy.blurb} Free US shipping over $50.`}
         path={seoPath}
         noindex={Boolean(searchTerm)}
+        jsonLd={!searchTerm && pageFaqs.length ? faqJsonLd(pageFaqs) : undefined}
       />
       <header className="container-x border-b border-ink/10 pb-8 pt-12 md:pt-16">
         <p className="eyebrow">Shop</p>
         <h1 className="mt-3 font-display text-5xl md:text-6xl">{displayTitle}</h1>
-        {!searchTerm && <p className="mt-3 max-w-2xl text-ink-soft">{copy.blurb}</p>}
+        {!searchTerm && <p className="mt-3 max-w-3xl text-ink-soft">{page?.intro || copy.blurb}</p>}
       </header>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-12">
@@ -268,6 +274,24 @@ export default function Shop() {
                 : "No products found in this category."}
             </p>
           </div>
+        )}
+
+        {/* Questions about this collection (also given to Google and AI assistants as FAQ data) */}
+        {!searchTerm && pageFaqs.length > 0 && (
+          <section aria-labelledby="collection-faq" className="mx-auto mt-20 max-w-3xl">
+            <h2 id="collection-faq" className="font-display text-3xl text-ink md:text-4xl">Good to know</h2>
+            <div className="mt-6 divide-y divide-rose-200 border-y border-rose-200">
+              {pageFaqs.map((f, i) => (
+                <details key={f.question} className="group py-5" open={i === 0}>
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-display text-xl text-ink [&::-webkit-details-marker]:hidden">
+                    {f.question}
+                    <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-rose-200 text-rose-600 transition-transform group-open:rotate-45">+</span>
+                  </summary>
+                  <p className="mt-3 leading-relaxed text-ink-soft">{f.answer}</p>
+                </details>
+              ))}
+            </div>
+          </section>
         )}
 
         {/* Outfit Builder Modal */}

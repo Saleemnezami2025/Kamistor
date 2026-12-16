@@ -21,6 +21,7 @@ import AdminApplications from '../components/admin/AdminApplications';
 import AdminSellers from '../components/admin/AdminSellers';
 import AdminPayouts from '../components/admin/AdminPayouts';
 import AdminHomeTiles from '../components/admin/AdminHomeTiles';
+import AdminVisitors from '../components/admin/AdminVisitors';
 import { Loader2, ShieldAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
@@ -69,6 +70,7 @@ export default function Admin() {
       case 'products': return <AdminProducts />;
       case 'categories': return <AdminCategories />;
       case 'homepage': return <AdminHomeTiles />;
+      case 'visitors': return <AdminVisitors />;
       case 'orders': return <AdminOrders />;
       case 'custom_orders': return <AdminCustomOrders />;
       case 'custom_products': return <AdminCustomProducts />;

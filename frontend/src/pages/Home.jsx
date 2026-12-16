@@ -116,7 +116,14 @@ export default function Home() {
       <section aria-label="Collections" className="container-x grid gap-5 pt-20 md:grid-cols-3 md:pt-24">
         {/* Kids */}
         <Link to={categoryUrl("kids")} className="group relative flex min-h-[300px] overflow-hidden rounded-sm bg-night text-cream">
-          <img src={pexels(35905389, 520, 640)} alt="" loading="lazy" className="absolute inset-y-0 left-0 h-full w-1/2 object-cover object-top transition-transform duration-700 group-hover:scale-105" />
+          {/* Kamistor's own photo (frontend/public/images/kids-collection.jpg); the stock photo shows until it is added */}
+          <img
+            src="/images/kids-collection.jpg"
+            onError={(e) => { const fallback = pexels(35905389, 520, 640); if (e.currentTarget.src !== fallback) e.currentTarget.src = fallback; }}
+            alt=""
+            loading="lazy"
+            className="absolute inset-y-0 left-0 h-full w-1/2 object-cover object-center transition-transform duration-700 group-hover:scale-105"
+          />
           <div className="absolute inset-y-0 left-[38%] w-[20%] bg-gradient-to-r from-transparent to-night" aria-hidden="true" />
           <div className="relative ml-auto flex w-1/2 flex-col justify-center p-6">
             <p className="font-script text-3xl text-rose-200">Little ones</p>

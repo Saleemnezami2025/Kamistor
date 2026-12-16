@@ -15,6 +15,8 @@ const { parseJson } = require('../utils/json');
 const SITE_URL = (process.env.SITE_URL || 'https://kamistor.com').replace(/\/+$/, '');
 const DIST = path.join(__dirname, '..', '..', 'frontend', 'dist');
 const GUIDES_FILE = path.join(__dirname, '..', '..', 'frontend', 'src', 'content', 'guides.json');
+const CATEGORY_COPY_FILE = path.join(__dirname, '..', '..', 'frontend', 'src', 'content', 'categoryCopy.json');
+const loadCategoryCopy = () => { try { return JSON.parse(fs.readFileSync(CATEGORY_COPY_FILE, 'utf8')); } catch { return {}; } };
 const CATEGORIES = ['women', 'men', 'kids'];
 const CATEGORY_TITLES = { women: "Women's clothing", men: "Men's clothing", kids: "Kids' clothing" };
 const CATEGORY_BLURBS = {
@@ -210,19 +212,24 @@ ${related.length ? `<h2>You may also like</h2>${productCards(related.map(parsePr
     const [subs] = category
       ? await pool.query("SELECT name, slug FROM categories WHERE parent_category = ? AND COALESCE(is_active, TRUE) ORDER BY sort_order", [category])
       : [[]];
-    const heading = subName ? `${subName} — ${CATEGORY_TITLES[category]}` : category ? CATEGORY_TITLES[category] : 'All clothing';
+    const copy = loadCategoryCopy()[category ? (sub ? `${category}/${sub}` : category) : 'all'] || null;
+    const faqs = (copy?.faqs || []).map(([question, answer]) => ({ question, answer }));
+    const heading = copy?.h1 || (subName ? `${subName} — ${CATEGORY_TITLES[category]}` : category ? CATEGORY_TITLES[category] : 'All clothing');
+    const intro = copy?.intro || (category ? CATEGORY_BLURBS[category] : 'Everything from Kamistor, Sacramento — women, men and kids.');
     const pagePath = category ? categoryPath(category, sub) : '/shop';
     return {
-      title: `${heading} | Afghan & Pakistani Clothing | Kamistor`,
-      description: category ? CATEGORY_BLURBS[category] : 'Shop all Kamistor clothing for women, men and kids — Afghan and Pakistani wear shipped from Sacramento, California.',
+      title: copy?.title || `${heading} | Afghan & Pakistani Clothing | Kamistor`,
+      description: copy?.description || (category ? CATEGORY_BLURBS[category] : 'Shop all Kamistor clothing for women, men and kids — Afghan and Pakistani wear shipped from Sacramento, California.'),
       jsonLd: [
         { '@context': 'https://schema.org', '@type': 'CollectionPage', name: heading, url: abs(pagePath) },
         itemList(products),
-        breadcrumbs([['Home', '/'], ...(category ? [[CATEGORY_TITLES[category], categoryPath(category)]] : [['Shop', '/shop']]), ...(sub ? [[subName, pagePath]] : [])])
+        breadcrumbs([['Home', '/'], ...(category ? [[CATEGORY_TITLES[category], categoryPath(category)]] : [['Shop', '/shop']]), ...(sub ? [[subName, pagePath]] : [])]),
+        ...(faqs.length ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faqs.map(f => ({ '@type': 'Question', name: f.question, acceptedAnswer: { '@type': 'Answer', text: f.answer } })) }] : [])
       ],
-      body: wrap(`<h1>${esc(heading)}</h1><p>${esc(category ? CATEGORY_BLURBS[category] : 'Everything from Kamistor, Sacramento — women, men and kids.')}</p>
+      body: wrap(`<h1>${esc(heading)}</h1><p>${esc(intro)}</p>
 ${subs.length ? `<ul>${subs.map(s => `<li><a href="${categoryPath(category, s.slug)}">${esc(s.name)}</a></li>`).join('')}</ul>` : ''}
-${productCards(products)}`)
+${productCards(products)}
+${faqs.length ? `<h2>Good to know</h2>${faqs.map(f => `<h3>${esc(f.question)}</h3><p>${esc(f.answer)}</p>`).join('')}` : ''}`)
     };
   }
 

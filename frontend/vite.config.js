@@ -10,6 +10,8 @@ export default defineConfig({
     // The sitemap and product feed are generated live by the API server
     proxy: {
       '/sitemap.xml': 'http://localhost:5000',
+      '/llms.txt': 'http://localhost:5000',
+      '/llms-full.txt': 'http://localhost:5000',
       '/feeds': 'http://localhost:5000',
       '/api/messages/unsubscribe': 'http://localhost:5000'
     }

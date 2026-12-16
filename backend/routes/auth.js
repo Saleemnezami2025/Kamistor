@@ -10,6 +10,7 @@ const crypto = require('crypto');
 const QRCode = require('qrcode');
 const { verifyTotp, newTotpSecret, encryptText, decryptText, sha256 } = require('../utils/crypto');
 const emailService = require('../utils/email');
+const { recordLogin } = require('../utils/visitors');
 
 // Compared against when an account doesn't exist, so failed sign-ins all take the same time
 const DUMMY_HASH = bcrypt.hashSync(crypto.randomBytes(16).toString('hex'), 10);
@@ -74,9 +75,11 @@ router.post('/login', async (req, res) => {
     // Same work whether or not the account exists, so response time doesn't reveal which emails are registered
     const isMatch = await bcrypt.compare(String(password), user?.password || DUMMY_HASH);
     if (!user || !user.password || !isMatch) {
+      recordLogin(req, { user: user && user.password ? user : null, login, success: false, reason: user ? 'Wrong password' : 'Unknown account' });
       return res.status(400).json({ error: 'Invalid credentials' });
     }
     if (user.is_active === false || user.is_active === 0) {
+      recordLogin(req, { user, success: false, reason: 'Account blocked' });
       return res.status(403).json({ error: 'This account has been deactivated' });
     }
 
@@ -85,6 +88,7 @@ router.post('/login', async (req, res) => {
       const mfaToken = jwt.sign({ id: user.id, purpose: 'mfa' }, process.env.JWT_SECRET, { expiresIn: '5m' });
       return res.json({ mfa_required: true, mfa_token: mfaToken });
     }
+    recordLogin(req, { user, success: true });
     res.json(signIn(user));
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -105,8 +109,10 @@ router.post('/login/mfa', async (req, res) => {
     const user = rows[0];
     if (!user?.totp_enabled || user.is_active === false) return res.status(401).json({ error: 'Please start again' });
     if (!verifyTotp(decryptText(user.totp_secret), req.body.code)) {
+      recordLogin(req, { user, success: false, reason: 'Wrong 2-step code' });
       return res.status(400).json({ error: 'That code is not right. Check the time on your phone and try again.' });
     }
+    recordLogin(req, { user, success: true, reason: '2-step' });
     res.json(signIn(user));
   } catch (error) {
     res.status(500).json({ error: error.message });

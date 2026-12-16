@@ -1,6 +1,25 @@
 # Kamistor - https://kamistor.com
+# Search engines and AI assistants are welcome to read the public store.
+# Each crawler follows only its own group, so the private pages are listed in every group.
+
 User-agent: *
+User-agent: Googlebot
+User-agent: Bingbot
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Google-Extended
+User-agent: Applebot
+User-agent: Applebot-Extended
+User-agent: DuckAssistBot
 Allow: /
+Allow: /llms.txt
+Allow: /llms-full.txt
 Disallow: /Admin
 Disallow: /AdminLogin
 Disallow: /Atelier
@@ -10,21 +29,7 @@ Disallow: /Checkout
 Disallow: /AccountDashboard
 Disallow: /OrderConfirmation
 Disallow: /Wishlist
-
-# AI answer engines are welcome to read the public store
-User-agent: GPTBot
-Allow: /
-User-agent: OAI-SearchBot
-Allow: /
-User-agent: ChatGPT-User
-Allow: /
-User-agent: ClaudeBot
-Allow: /
-User-agent: Claude-SearchBot
-Allow: /
-User-agent: PerplexityBot
-Allow: /
-User-agent: Google-Extended
-Allow: /
+Disallow: /ResetPassword
+Disallow: /api/
 
 Sitemap: https://kamistor.com/sitemap.xml

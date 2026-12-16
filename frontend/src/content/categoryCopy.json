@@ -1,0 +1,142 @@
+{
+  "_note": "Collection page copy, written around what people search (DataForSEO, US/UK/DE/CA/AU, Nov 2026). Used by the Shop page and the server-rendered pages for search engines and AI assistants. Keys: category or category/subcategory.",
+  "all": {
+    "h1": "All clothing",
+    "title": "Afghan, Pakistani & South Asian Clothing Online | Kamistor",
+    "description": "Shop Afghan dresses, Pakistani suits, shalwar kameez, kurtas and kids' Eid outfits at Kamistor, Sacramento. Free US shipping over $50, worldwide delivery and made-to-measure.",
+    "intro": "Everything from Kamistor: traditional Afghan and Pakistani clothing for women, men and kids, from everyday lawn suits and wash-and-wear shalwar kameez to velvet Afghan dresses and wedding wear.",
+    "faqs": []
+  },
+  "women": {
+    "h1": "Women's Pakistani & Afghan clothing",
+    "title": "Pakistani & Afghan Clothes for Women — Suits, Dresses & Kurtis | Kamistor",
+    "description": "Pakistani suits, Afghan dresses, salwar kameez, party and wedding wear, kurtis and dupattas for women. Ships from Sacramento, CA — free US shipping over $50.",
+    "intro": "Pakistani suits and salwar kameez for every day, Afghan and Kuchi dresses for Eid and weddings, kurtis for the office, and dupattas and shawls to finish the look. Every piece lists its fabric, care and full size chart, so you can choose your size with confidence.",
+    "faqs": [
+      ["What is the difference between a Pakistani suit and an Afghan dress?", "A Pakistani suit is a three-piece shalwar kameez: a long tunic, trousers and a dupatta. An Afghan dress is usually a long, full-skirted dress with heavy embroidery, mirror work or velvet, worn for weddings, engagements, Eid and Nowruz."],
+      ["Do you ship women's Pakistani clothes outside the US?", "Yes. Kamistor ships from Sacramento, California across the United States (free on orders of $50 or more) and internationally, including the UK and Europe, with costs shown at checkout."],
+      ["How do I choose my size?", "Each product has a size chart with bust, waist and hip measurements, and a “Find my size” tool. Embroidered and fitted styles can run smaller, so check the chart and the fit notes."]
+    ]
+  },
+  "women/suits": {
+    "h1": "Pakistani suits & salwar kameez for women",
+    "title": "Pakistani Suits & Salwar Kameez for Women — Lawn & Embroidered | Kamistor",
+    "description": "Shop Pakistani suits and shalwar kameez for women: printed lawn 3-piece suits, cotton and embroidered salwar suits. Free US shipping over $50 from Sacramento, CA.",
+    "intro": "Three-piece Pakistani suits — kameez, shalwar and dupatta — in printed lawn for summer, cotton and khaddar for cooler days, and embroidered styles for Eid and gatherings. Choose your size from the full chart, or order a shalwar kameez stitched to your own measurements.",
+    "faqs": [
+      ["What is a 3-piece Pakistani suit?", "It is a kameez (long tunic), a shalwar or trousers, and a matching dupatta (long scarf). A 2-piece suit has no dupatta."],
+      ["What is lawn fabric?", "Lawn is a fine, lightweight cotton that stays cool in hot weather. It is the most popular fabric for everyday and summer Pakistani suits."],
+      ["Is salwar kameez the same as shalwar kameez?", "Yes — they are two spellings of the same outfit. “Shalwar” is more common in Pakistan and Afghanistan, “salwar” in India and the UK."]
+    ]
+  },
+  "women/party-wedding": {
+    "h1": "Pakistani & Afghan wedding and party dresses",
+    "title": "Pakistani Wedding Dresses & Afghan Party Dresses | Kamistor",
+    "description": "Pakistani wedding and party wear and Afghan dresses for mehndi, nikah, engagement and Eid: chiffon, velvet and hand embroidery. Ships from Sacramento, CA.",
+    "intro": "Chiffon and velvet party suits, embroidered Afghan dresses and festive wear for mehndi, nikah, engagement (namzadi), walima and Eid. Order two to three weeks before your event so there is time for delivery — or have a piece made to your measurements.",
+    "faqs": [
+      ["What should I wear to a Pakistani or Afghan wedding as a guest?", "An embroidered chiffon or silk suit, or an Afghan party dress, in a festive colour. Avoid plain white and very bridal red unless the family suggests it."],
+      ["What colour does an Afghan bride wear for the nikah?", "Many Afghan brides wear green for the nikah or engagement and white for the wedding party, but traditions vary between families."],
+      ["How early should I order a party dress?", "Two to three weeks before the event for ready-to-wear. For made-to-measure, allow five to six weeks."]
+    ]
+  },
+  "women/kurtis": {
+    "h1": "Kurtis for women",
+    "title": "Kurtis for Women — Cotton & Embroidered Kurtis | Kamistor",
+    "description": "Cotton and embroidered kurtis for women — easy tunics to wear with jeans, trousers or shalwar, for work and every day. Free US shipping over $50.",
+    "intro": "Hip-length kurtis in cotton and lawn with block prints, embroidery and keyhole necklines — the easiest way to wear South Asian style every day, with jeans, cigarette trousers or a shalwar.",
+    "faqs": [
+      ["What is the difference between a kurti and a kurta?", "A kurti is the shorter women's tunic, usually hip-length. A kurta is longer and is worn by both men and women."],
+      ["What do you wear with a kurti?", "Jeans, straight trousers, leggings or a shalwar. Add a dupatta for a more traditional look."],
+      ["Are cotton kurtis machine washable?", "Most cotton kurtis can be washed cold on a gentle cycle and dried in the shade — check the care instructions on each product."]
+    ]
+  },
+  "women/dupattas": {
+    "h1": "Dupattas & pashmina-style shawls",
+    "title": "Dupattas & Pashmina Shawls — Silk, Chiffon & Wool | Kamistor",
+    "description": "Silk, chiffon and pashmina-style dupattas and shawls to finish Pakistani suits and Afghan dresses. Ships from Sacramento, CA.",
+    "intro": "Long dupattas in silk and chiffon to complete a suit, and warm pashmina-style shawls for winter weddings and Eid. A new dupatta is the simplest way to refresh an outfit you already own.",
+    "faqs": [
+      ["How long is a dupatta?", "Most dupattas are about 2 to 2.5 metres (80–100 inches) long — enough to drape over the shoulders or the head."],
+      ["What is the difference between a dupatta and a shawl?", "A dupatta is a lighter, narrower scarf worn with a suit. A shawl is wider and warmer, usually wool or pashmina, worn in cold weather."],
+      ["How do I care for a silk or chiffon dupatta?", "Dry clean, or hand wash in cold water without wringing, and iron on low heat on the reverse."]
+    ]
+  },
+  "men": {
+    "h1": "Men's shalwar kameez, kurtas & Afghan menswear",
+    "title": "Men's Shalwar Kameez, Perahan Tunban & Kurtas | Kamistor",
+    "description": "Men's shalwar kameez, Afghan perahan tunban, kurta pajama and waistcoats — ready to wear or made to your measurements. Free US shipping over $50.",
+    "intro": "Wash-and-wear and cotton shalwar kameez for every day and Jummah, roomy Afghan perahan tunban, kurtas, and embroidered waistcoats for Eid and weddings. Can't find your fit? Order it made to measure.",
+    "faqs": [
+      ["What is the difference between shalwar kameez and perahan tunban?", "Both are a long shirt with trousers. Perahan tunban is the Afghan cut: a looser shirt and very wide, gathered trousers. Pakistani shalwar kameez is usually more tailored."],
+      ["What should a man wear to an Afghan or Pakistani wedding?", "A pressed shalwar kameez or perahan tunban with an embroidered or velvet waistcoat. Close family often wear a sherwani or a suit."],
+      ["Can I get a men's shalwar kameez made to my measurements?", "Yes. Choose the style and fabric on our Made to Measure page, enter your measurements and a Kamistor tailor stitches it — usually ready in 14–21 days before shipping."]
+    ]
+  },
+  "men/shalwar-kameez": {
+    "h1": "Men's shalwar kameez & perahan tunban",
+    "title": "Men's Shalwar Kameez & Afghan Perahan Tunban — Buy Online | Kamistor",
+    "description": "Men's shalwar kameez in wash-and-wear, cotton and Pathani styles, plus Afghan perahan tunban. Ready to wear or made to measure. Ships from Sacramento, CA.",
+    "intro": "Classic men's shalwar kameez in wash-and-wear, cotton and linen, Pathani suits, and Afghan perahan tunban with a generous cut. Sizes S to XXL by chest measurement — or have yours stitched to your exact measurements.",
+    "faqs": [
+      ["What is a Pathani suit?", "A Pathani suit is a men's shalwar kameez with a collar, a front placket and a straight, slightly longer kameez — a classic Pashtun style."],
+      ["What fabric is best for a men's shalwar kameez?", "Wash and wear for easy care and few creases, cotton for summer, khaddar for winter, and boski or cotton silk for formal occasions."],
+      ["How do I know my men's size?", "Measure around the fullest part of your chest: S fits 34–36 inches, M 38–40, L 42–44, XL 46–48 and XXL 50–52."]
+    ]
+  },
+  "men/kurtas": {
+    "h1": "Men's kurta & kurta pajama",
+    "title": "Kurta for Men & Kurta Pajama Sets | Kamistor",
+    "description": "Men's kurtas and kurta pajama sets in cotton and linen, plain and embroidered — for Eid, weddings, Jummah and every day. Free US shipping over $50.",
+    "intro": "Men's kurtas in breathable cotton and linen, from plain everyday styles to embroidered kurtas for Eid and weddings, and matching kurta pajama sets. Wear one with jeans for a relaxed look, or with a waistcoat for a celebration.",
+    "faqs": [
+      ["What is a kurta pajama?", "A kurta pajama is a men's kurta worn with straight, lightweight drawstring trousers (pajama), usually sold as a matching set."],
+      ["What is the difference between a kurta and a kameez?", "Both are long tunics. A kameez is the top of a shalwar kameez and is usually cut longer and fuller; kurta is the broader term."],
+      ["Can I wear a kurta with jeans?", "Yes — a shorter cotton or linen kurta with jeans is a popular smart-casual look."]
+    ]
+  },
+  "men/waistcoats": {
+    "h1": "Waistcoats for shalwar kameez",
+    "title": "Waistcoats for Shalwar Kameez & Nehru Jackets | Kamistor",
+    "description": "Embroidered, velvet and jamawar waistcoats and Nehru-style jackets to wear over a shalwar kameez or kurta for Eid and weddings. Ships from Sacramento, CA.",
+    "intro": "A waistcoat turns a plain shalwar kameez into an outfit for Eid, a nikah or a wedding. Choose embroidered Afghan styles, velvet for winter, or jamawar brocade — with a mandarin collar to sit neatly over a kurta.",
+    "faqs": [
+      ["What is a Nehru jacket?", "A sleeveless or short-sleeved, hip-length jacket with a mandarin collar, worn over a kurta or shalwar kameez. In Pakistan it is often called a waistcoat."],
+      ["What colour waistcoat goes with a white shalwar kameez?", "Almost any — navy, black, maroon, emerald and beige are classic. For weddings, an embroidered or velvet waistcoat stands out."],
+      ["Should a waistcoat be one size up?", "Take your usual chest size; the waistcoat is cut to fit over a kameez."]
+    ]
+  },
+  "kids": {
+    "h1": "Kids' shalwar kameez, frocks & Eid outfits",
+    "title": "Kids' Eid Clothes — Girls' Frocks & Boys' Shalwar Kameez | Kamistor",
+    "description": "Eid outfits, frocks and kurta and shalwar kameez sets for girls and boys aged 2–13. Soft, washable and festive. Free US shipping over $50.",
+    "intro": "Festive and everyday traditional clothes for children: embroidered frocks and suits for girls, kurta and shalwar kameez sets for boys, in sizes from 2–3 years to 12–13 years. Soft fabrics and easy elastic waists keep little ones comfortable through long celebrations.",
+    "faqs": [
+      ["What sizes do kids' outfits come in?", "From 2–3 years to 12–13 years. Each product has a chart with height and weight so you can choose the right size."],
+      ["Are kids' Eid clothes washable?", "Most cotton outfits can be machine washed cold; embroidered pieces are best hand washed or dry cleaned. Check each product's care instructions."],
+      ["When should I order Eid clothes for children?", "Two to three weeks before Eid gives time for delivery, and popular sizes sell out close to Eid."]
+    ]
+  },
+  "kids/girls": {
+    "h1": "Girls' Eid dresses, frocks & suits",
+    "title": "Girls' Eid Dresses & Frocks — Pakistani & Afghan Styles | Kamistor",
+    "description": "Girls' Eid dresses, embroidered frocks and shalwar kameez suits in Pakistani and Afghan styles, sizes 2–13 years. Ships from Sacramento, CA.",
+    "intro": "Embroidered frocks, party dresses and shalwar kameez suits for girls, in bright Eid colours and soft fabrics, sized by age from 2–3 to 12–13 years.",
+    "faqs": [
+      ["What do girls wear for Eid?", "An embroidered frock, a shalwar kameez with a small dupatta, or a mini Afghan dress — usually in bright, festive colours."],
+      ["How do I pick my daughter's size?", "Measure her height and use the chart on the product page; if she is between sizes, choose the larger one."],
+      ["Do the frocks have matching trousers?", "Many do — each product description says exactly what is included."]
+    ]
+  },
+  "kids/boys": {
+    "h1": "Boys' kurta & shalwar kameez sets",
+    "title": "Boys' Shalwar Kameez & Kurta Sets for Eid | Kamistor",
+    "description": "Boys' shalwar kameez, kurta pajama and waistcoat sets for Eid, weddings and Jummah, sizes 2–13 years. Free US shipping over $50.",
+    "intro": "Boys' shalwar kameez, kurta sets and mini waistcoat outfits for Eid, weddings and Jummah — comfortable cotton with elastic waists, sized by age from 2–3 to 12–13 years.",
+    "faqs": [
+      ["What do boys wear for Eid?", "A shalwar kameez or kurta pajama, often with a small waistcoat, in white, pastel or a rich colour."],
+      ["Do boys' sets include the trousers?", "Yes, kurta and shalwar kameez sets include the trousers; check each product for whether a waistcoat is included."],
+      ["Can I order a made-to-measure outfit for my son?", "Contact us with his measurements — our tailors can make children's shalwar kameez to order."]
+    ]
+  }
+}

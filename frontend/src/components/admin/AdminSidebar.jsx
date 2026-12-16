@@ -19,7 +19,8 @@ import {
         Store,
         UserPlus,
         Wallet,
-        LayoutGrid
+        LayoutGrid,
+        Activity
       } from "lucide-react";
 
 export const ADMIN_MENU = [
@@ -42,6 +43,7 @@ export const ADMIN_MENU = [
   { id: "customers", label: "Customers", icon: Users },
   { id: "referrals", label: "Referrals", icon: Gift },
   { section: "Business" },
+  { id: "visitors", label: "Visitors & AI", icon: Activity },
   { id: "analytics", label: "Analytics", icon: TrendingUp },
   { id: "payments", label: "Payments", icon: CreditCard },
   { id: "settings", label: "Settings", icon: Settings },
