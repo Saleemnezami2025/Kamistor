@@ -147,7 +147,7 @@ export default function Home() {
 
         {/* Made to measure */}
         <Link to={createPageUrl("CustomClothing")} className="group relative flex min-h-[300px] overflow-hidden rounded-sm bg-rose-900 text-cream">
-          <img src={pexels(14664890, 600, 640)} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-45 transition-transform duration-700 group-hover:scale-105" />
+          <img src="/images/made-to-measure-photo.webp" alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover object-[center_20%] opacity-45 transition-transform duration-700 group-hover:scale-105" />
           <div className="absolute inset-0 bg-gradient-to-r from-night via-night/80 to-transparent" aria-hidden="true" />
           <div className="relative flex flex-col justify-center p-7">
             <p className="font-script text-3xl text-rose-200">Tailored for you</p>
