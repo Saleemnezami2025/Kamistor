@@ -166,18 +166,18 @@ export default function Home() {
       {/* How made to measure works */}
       <section aria-labelledby="mtm-heading" className="container-x grid gap-12 pt-20 md:pt-28 lg:grid-cols-2 lg:gap-16">
         {/* h-fit + self-center: size the frame to the photo, not to the taller text column beside it */}
-        <div className="relative mx-auto h-fit w-full self-center">
+        <div className="relative mx-auto h-fit w-full max-w-[520px] self-center">
           {/* thin gold frame offset behind the photo */}
           <div aria-hidden="true" className="absolute -bottom-4 -right-4 left-4 top-4 rounded-md border border-saffron/70" />
-          <div className="relative aspect-[3/2] overflow-hidden rounded-md bg-night shadow-[0_24px_50px_-28px_rgba(74,13,38,0.45)]">
+          <div className="relative aspect-[1147/1371] overflow-hidden rounded-md bg-night shadow-[0_24px_50px_-28px_rgba(74,13,38,0.45)]">
             <img
-              src="/images/made-to-measure.webp"
-              srcSet="/images/made-to-measure-800.webp 800w, /images/made-to-measure.webp 1536w"
-              sizes="(min-width: 1024px) 50vw, 100vw"
-              alt="Tailor measuring a man in a grey shalwar kameez and embroidered Afghan waistcoat — made-to-measure men's Afghan clothing"
+              src="/images/made-to-measure-tall.webp"
+              srcSet="/images/made-to-measure-tall-600.webp 600w, /images/made-to-measure-tall.webp 1147w"
+              sizes="(min-width: 1024px) 520px, 100vw"
+              alt="Tailor measuring a man in a grey shalwar kameez and embroidered Afghan waistcoat, with three made-to-measure Afghan menswear looks — Kamistor made to measure"
               loading="lazy"
-              width="1536"
-              height="1024"
+              width="1147"
+              height="1371"
               className="h-full w-full object-cover"
             />
           </div>
