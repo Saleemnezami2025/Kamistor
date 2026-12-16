@@ -1,0 +1,30 @@
+# Kamistor - https://kamistor.com
+User-agent: *
+Allow: /
+Disallow: /Admin
+Disallow: /AdminLogin
+Disallow: /Atelier
+Disallow: /Seller
+Disallow: /Cart
+Disallow: /Checkout
+Disallow: /AccountDashboard
+Disallow: /OrderConfirmation
+Disallow: /Wishlist
+
+# AI answer engines are welcome to read the public store
+User-agent: GPTBot
+Allow: /
+User-agent: OAI-SearchBot
+Allow: /
+User-agent: ChatGPT-User
+Allow: /
+User-agent: ClaudeBot
+Allow: /
+User-agent: Claude-SearchBot
+Allow: /
+User-agent: PerplexityBot
+Allow: /
+User-agent: Google-Extended
+Allow: /
+
+Sitemap: https://kamistor.com/sitemap.xml

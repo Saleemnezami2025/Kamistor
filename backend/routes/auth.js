@@ -1,0 +1,313 @@
+const express = require('express');
+const router = express.Router();
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const { v4: uuidv4 } = require('uuid');
+const pool = require('../config/db');
+const auth = require('../middleware/auth');
+const requireRole = require('../middleware/roles');
+const crypto = require('crypto');
+const QRCode = require('qrcode');
+const { verifyTotp, newTotpSecret, encryptText, decryptText, sha256 } = require('../utils/crypto');
+const emailService = require('../utils/email');
+
+// Compared against when an account doesn't exist, so failed sign-ins all take the same time
+const DUMMY_HASH = bcrypt.hashSync(crypto.randomBytes(16).toString('hex'), 10);
+
+// Tailors and sellers use their portal as a phone app, so they stay signed in longer.
+// "tv" (token version) lets a password change sign the account out everywhere.
+const signIn = (user) => ({
+  token: jwt.sign(
+    { id: user.id, email: user.email, role: user.role, tv: Number(user.token_version) || 0 },
+    process.env.JWT_SECRET,
+    { expiresIn: ['tailor', 'vendor'].includes(user.role) ? '180d' : '7d' }
+  ),
+  user: { id: user.id, email: user.email, full_name: user.full_name, role: user.role }
+});
+
+// Register
+router.post('/register', async (req, res) => {
+  try {
+    const { password } = req.body;
+    const email = String(req.body.email || '').trim().toLowerCase();
+    const full_name = String(req.body.full_name || '').trim().slice(0, 255);
+
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ error: 'Please enter a valid email' });
+    }
+    if (!password || password.length < 8) {
+      return res.status(400).json({ error: 'Password must be at least 8 characters' });
+    }
+
+    const [existing] = await pool.query('SELECT id FROM users WHERE LOWER(email) = ?', [email]);
+    if (existing.length > 0) {
+      return res.status(400).json({ error: 'User already exists' });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const id = uuidv4();
+
+    await pool.query(
+      'INSERT INTO users (id, email, password, full_name, role) VALUES (?, ?, ?, ?, ?)',
+      [id, email, hashedPassword, full_name, 'user']
+    );
+
+    res.json(signIn({ id, email, full_name, role: 'user', token_version: 0 }));
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Login
+router.post('/login', async (req, res) => {
+  try {
+    // Customers sign in with email; staff accounts may also use their username
+    const { email, password } = req.body;
+    const login = String(req.body.login || email || '').trim();
+
+    if (!login || !password) {
+      return res.status(400).json({ error: 'Email/username and password are required' });
+    }
+
+    const [users] = await pool.query('SELECT * FROM users WHERE LOWER(email) = LOWER(?) OR username = ? LIMIT 1', [login, login]);
+    const user = users[0];
+    // Same work whether or not the account exists, so response time doesn't reveal which emails are registered
+    const isMatch = await bcrypt.compare(String(password), user?.password || DUMMY_HASH);
+    if (!user || !user.password || !isMatch) {
+      return res.status(400).json({ error: 'Invalid credentials' });
+    }
+    if (user.is_active === false || user.is_active === 0) {
+      return res.status(403).json({ error: 'This account has been deactivated' });
+    }
+
+    // Admins with two-step sign-in must also enter the 6-digit code from their phone
+    if (user.totp_enabled) {
+      const mfaToken = jwt.sign({ id: user.id, purpose: 'mfa' }, process.env.JWT_SECRET, { expiresIn: '5m' });
+      return res.json({ mfa_required: true, mfa_token: mfaToken });
+    }
+    res.json(signIn(user));
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Second step of sign-in for accounts with two-step sign-in
+router.post('/login/mfa', async (req, res) => {
+  try {
+    let decoded;
+    try {
+      decoded = jwt.verify(String(req.body.mfa_token || ''), process.env.JWT_SECRET);
+    } catch {
+      return res.status(401).json({ error: 'The sign-in took too long. Please start again.' });
+    }
+    if (decoded.purpose !== 'mfa') return res.status(401).json({ error: 'Please start again' });
+    const [rows] = await pool.query('SELECT * FROM users WHERE id = ?', [decoded.id]);
+    const user = rows[0];
+    if (!user?.totp_enabled || user.is_active === false) return res.status(401).json({ error: 'Please start again' });
+    if (!verifyTotp(decryptText(user.totp_secret), req.body.code)) {
+      return res.status(400).json({ error: 'That code is not right. Check the time on your phone and try again.' });
+    }
+    res.json(signIn(user));
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ---------- Forgot / reset password ----------
+
+// Always answers the same way, so it can't be used to find out who has an account
+router.post('/forgot-password', async (req, res) => {
+  try {
+    const email = String(req.body.email || '').trim().toLowerCase();
+    const [rows] = email ? await pool.query('SELECT id, email, full_name, is_active FROM users WHERE LOWER(email) = ?', [email]) : [[]];
+    const user = rows[0];
+    if (user && user.is_active !== false && !user.email.endsWith('.local')) {
+      const token = crypto.randomBytes(32).toString('base64url');
+      await pool.query(
+        "INSERT INTO password_resets (id, user_id, token_hash, expires_at) VALUES (?, ?, ?, NOW() + INTERVAL '1 hour')",
+        [uuidv4(), user.id, sha256(token)]
+      );
+      emailService.passwordReset(user, token);
+    }
+    res.json({ message: "If that email has an account, we've sent a link to reset the password. It works for 1 hour." });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/reset-password', async (req, res) => {
+  try {
+    const password = String(req.body.password || '');
+    if (password.length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters' });
+    const [rows] = await pool.query(
+      'SELECT * FROM password_resets WHERE token_hash = ? AND used_at IS NULL AND expires_at > NOW()',
+      [sha256(String(req.body.token || ''))]
+    );
+    const reset = rows[0];
+    if (!reset) return res.status(400).json({ error: 'This link has expired or was already used. Ask for a new one.' });
+    await pool.transaction(async (tx) => {
+      await tx.query('UPDATE password_resets SET used_at = NOW() WHERE id = ?', [reset.id]);
+      // New password signs the account out on every other device
+      await tx.query('UPDATE users SET password = ?, token_version = COALESCE(token_version, 0) + 1 WHERE id = ?',
+        [await bcrypt.hash(password, 10), reset.user_id]);
+    });
+    res.json({ message: 'Password changed. You can sign in now.' });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Change password while signed in (needs the current password)
+router.put('/me/password', auth, async (req, res) => {
+  try {
+    const { current_password, new_password } = req.body;
+    if (String(new_password || '').length < 8) return res.status(400).json({ error: 'New password must be at least 8 characters' });
+    const [rows] = await pool.query('SELECT * FROM users WHERE id = ?', [req.user.id]);
+    if (!rows[0] || !(await bcrypt.compare(String(current_password || ''), rows[0].password || DUMMY_HASH))) {
+      return res.status(400).json({ error: 'Your current password is not right' });
+    }
+    await pool.query('UPDATE users SET password = ?, token_version = COALESCE(token_version, 0) + 1 WHERE id = ?',
+      [await bcrypt.hash(String(new_password), 10), req.user.id]);
+    const [fresh] = await pool.query('SELECT * FROM users WHERE id = ?', [req.user.id]);
+    res.json({ message: 'Password changed. Other devices have been signed out.', ...signIn(fresh[0]) });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// ---------- Two-step sign-in (admins) ----------
+
+router.get('/2fa', requireRole('admin'), async (req, res) => {
+  const [rows] = await pool.query('SELECT totp_enabled FROM users WHERE id = ?', [req.user.id]);
+  res.json({ enabled: Boolean(rows[0]?.totp_enabled) });
+});
+
+// Start setup: a new secret + QR code to scan with an authenticator app
+router.post('/2fa/setup', requireRole('admin'), async (req, res) => {
+  try {
+    const [rows] = await pool.query('SELECT email, totp_enabled FROM users WHERE id = ?', [req.user.id]);
+    if (rows[0]?.totp_enabled) return res.status(400).json({ error: 'Two-step sign-in is already on' });
+    const secret = newTotpSecret();
+    await pool.query('UPDATE users SET totp_secret = ? WHERE id = ?', [encryptText(secret), req.user.id]);
+    const otpauth = `otpauth://totp/Kamistor:${encodeURIComponent(rows[0].email)}?secret=${secret}&issuer=Kamistor&digits=6&period=30`;
+    res.json({ secret, qr: await QRCode.toDataURL(otpauth, { margin: 1, width: 220 }) });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/2fa/enable', requireRole('admin'), async (req, res) => {
+  try {
+    const [rows] = await pool.query('SELECT totp_secret FROM users WHERE id = ?', [req.user.id]);
+    if (!rows[0]?.totp_secret) return res.status(400).json({ error: 'Start the setup first' });
+    if (!verifyTotp(decryptText(rows[0].totp_secret), req.body.code)) return res.status(400).json({ error: 'That code is not right' });
+    await pool.query('UPDATE users SET totp_enabled = TRUE WHERE id = ?', [req.user.id]);
+    res.json({ message: 'Two-step sign-in is on' });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/2fa/disable', requireRole('admin'), async (req, res) => {
+  try {
+    const [rows] = await pool.query('SELECT totp_secret, totp_enabled FROM users WHERE id = ?', [req.user.id]);
+    if (!rows[0]?.totp_enabled) return res.status(400).json({ error: 'Two-step sign-in is not on' });
+    if (!verifyTotp(decryptText(rows[0].totp_secret), req.body.code)) return res.status(400).json({ error: 'That code is not right' });
+    await pool.query('UPDATE users SET totp_enabled = FALSE, totp_secret = NULL WHERE id = ?', [req.user.id]);
+    res.json({ message: 'Two-step sign-in is off' });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get current user
+router.get('/me', auth, async (req, res) => {
+  try {
+    const [users] = await pool.query(
+      'SELECT id, email, username, full_name, role, is_active, phone, profile_photo, birthday, store_credit, email_preferences FROM users WHERE id = ?',
+      [req.user.id]
+    );
+    
+    if (users.length === 0) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    res.json(users[0]);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Get all users (admin only)
+router.get('/users', auth, async (req, res) => {
+  try {
+    // Check if user has admin role
+    const [currentUser] = await pool.query('SELECT role FROM users WHERE id = ?', [req.user.id]);
+    if (currentUser.length === 0 || currentUser[0].role !== 'admin') {
+      return res.status(403).json({ error: 'Admin access required' });
+    }
+    
+    // Order count and spend count only paid, not cancelled/refunded orders
+    const [users] = await pool.query(
+      `SELECT u.id, u.email, u.username, u.full_name, u.role, u.phone, u.profile_photo, u.birthday, u.store_credit,
+              u.created_date, COALESCE(u.is_active, TRUE) AS is_active,
+              COUNT(o.id) AS paid_orders, COALESCE(SUM(o.total_amount), 0) AS total_spent, MAX(o.created_date) AS last_order_date
+       FROM users u
+       LEFT JOIN orders o ON LOWER(o.customer_email) = LOWER(u.email) AND o.payment_status = 'paid' AND o.status <> 'cancelled'
+       GROUP BY u.id
+       ORDER BY u.created_date DESC`
+    );
+
+    res.json(users.map(u => ({ ...u, paid_orders: Number(u.paid_orders), total_spent: Number(u.total_spent), store_credit: Number(u.store_credit) || 0 })));
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Update current user
+router.put('/me', auth, async (req, res) => {
+  try {
+    const { full_name, profile_photo, birthday, email_preferences } = req.body;
+    
+    // Build update query dynamically based on provided fields
+    const updates = [];
+    const values = [];
+    
+    if (full_name !== undefined) {
+      updates.push('full_name = ?');
+      values.push(full_name);
+    }
+    if (profile_photo !== undefined) {
+      updates.push('profile_photo = ?');
+      values.push(profile_photo);
+    }
+    if (birthday !== undefined) {
+      updates.push('birthday = ?');
+      values.push(birthday);
+    }
+    if (email_preferences !== undefined) {
+      updates.push('email_preferences = ?');
+      values.push(JSON.stringify(email_preferences));
+    }
+    
+    if (updates.length === 0) {
+      return res.status(400).json({ error: 'No fields to update' });
+    }
+    
+    updates.push('updated_date = NOW()');
+    values.push(req.user.id);
+    
+    await pool.query(
+      `UPDATE users SET ${updates.join(', ')} WHERE id = ?`,
+      values
+    );
+
+    res.json({ message: 'Profile updated' });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+module.exports = router;
+
+

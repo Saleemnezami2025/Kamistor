@@ -1,0 +1,9 @@
+.devdb/
+node_modules/
+.env
+research_notes/
+# Never upload: shoppers' and partners' files, build output, logs
+backend/uploads/
+backend/private_uploads/
+frontend/dist/
+*.log
