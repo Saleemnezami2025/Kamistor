@@ -116,9 +116,9 @@ export default function Home() {
       <section aria-label="Collections" className="container-x grid gap-5 pt-20 md:grid-cols-3 md:pt-24">
         {/* Kids */}
         <Link to={categoryUrl("kids")} className="group relative flex min-h-[300px] overflow-hidden rounded-sm bg-night text-cream">
-          {/* Kamistor's own photo (frontend/public/images/kids-collection.jpg); the stock photo shows until it is added */}
+          {/* Kamistor's own photo (frontend/public/images/kids-collection.webp); the stock photo shows until it is added */}
           <img
-            src="/images/kids-collection.jpg"
+            src="/images/kids-collection.webp"
             onError={(e) => { const fallback = pexels(35905389, 520, 640); if (e.currentTarget.src !== fallback) e.currentTarget.src = fallback; }}
             alt=""
             loading="lazy"
