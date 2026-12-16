@@ -26,6 +26,8 @@ import ReviewForm from "../components/reviews/ReviewForm";
 import { Order } from "@/api/entities";
 import Seo from "../components/Seo";
 import { absoluteUrl } from "@/config/site";
+import { useBack } from "../components/mobile/AppChrome";
+import { ArrowLeft, Share2, Shirt } from "lucide-react";
 
 export default function ProductDetails() {
   const location = useLocation();
@@ -48,6 +50,7 @@ export default function ProductDetails() {
   const [canReview, setCanReview] = useState(false);
   const [wishlistItemId, setWishlistItemId] = useState(null);
   const [likesDelta, setLikesDelta] = useState(0);
+  const goBack = useBack("/shop");
   const likes = Math.max(0, (Number(product?.likes_count) || 0) + likesDelta);
   // Stock per size/colour when the product tracks it, otherwise the product total
   const variants = Array.isArray(product?.variants) ? product.variants.filter(v => v && (v.size || v.color)) : [];
@@ -336,28 +339,28 @@ export default function ProductDetails() {
       />
       {/* Phones: app-style buy bar that stays in thumb reach */}
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-rose-100 bg-white/95 px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_-16px_rgba(74,13,38,0.35)] backdrop-blur md:hidden">
-        <div className="flex items-center gap-3">
-          <div className="min-w-0">
-            <p className="text-lg font-bold leading-tight text-rose-600">${Number(product.price || 0).toFixed(2)}</p>
-            <p className="truncate text-[11px] text-ink-muted">
-              {stockLeft === 0 ? 'Sold out' : stockLeft <= 5 ? `Only ${stockLeft} left` : [selectedSize, selectedColor].filter(Boolean).join(' · ') || 'In stock'}
-            </p>
-          </div>
+        {(stockLeft === 0 || stockLeft <= 5 || selectedSize || selectedColor) && (
+          <p className="mb-2 truncate text-center text-[11px] text-ink-muted">
+            {stockLeft === 0 ? 'Sold out' : stockLeft <= 5 ? `Only ${stockLeft} left` : [selectedColor, selectedSize && `Size ${selectedSize}`].filter(Boolean).join(' · ')}
+          </p>
+        )}
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={handleWishlistToggle}
             aria-label={wishlistItemId ? "Remove from wishlist" : "Save to wishlist"}
-            className="ml-auto flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-rose-200 text-rose-600 active:scale-95"
+            aria-pressed={Boolean(wishlistItemId)}
+            className="grid h-[54px] w-[54px] shrink-0 place-items-center rounded-2xl border-[1.5px] border-rose-200 bg-white text-rose-600 active:scale-95"
           >
-            <Heart className={`h-5 w-5 ${wishlistItemId ? 'fill-current' : ''}`} />
+            <Heart className={`h-[22px] w-[22px] ${wishlistItemId ? 'fill-current' : ''}`} />
           </button>
           <button
             type="button"
             onClick={handleAddToCart}
             disabled={addingToCart || stockLeft === 0}
-            className="h-12 flex-1 rounded-full bg-rose-600 px-5 text-sm font-semibold text-white shadow-[0_10px_24px_-12px_rgba(194,24,91,0.7)] active:scale-[0.98] disabled:opacity-50"
+            className="h-[54px] flex-1 rounded-2xl bg-rose-600 px-4 text-base font-bold text-white shadow-[0_10px_24px_-12px_rgba(194,24,91,0.7)] active:scale-[0.98] disabled:opacity-50"
           >
-            {stockLeft === 0 ? 'Sold out' : addingToCart ? 'Adding…' : 'Add to bag'}
+            {stockLeft === 0 ? 'Sold out' : addingToCart ? 'Adding…' : `Add to bag · $${Number(product.price || 0).toFixed(2)}`}
           </button>
         </div>
       </div>
@@ -366,7 +369,33 @@ export default function ProductDetails() {
           {/* Image gallery */}
           <div>
             {/* Phones: swipeable, edge-to-edge photos with dots */}
-            <div className="-mx-4 md:hidden">
+            <div className="relative -mx-4 md:hidden">
+              <div className="absolute inset-x-3 top-3 z-10 flex justify-between">
+                <button type="button" onClick={goBack} aria-label="Back" className="grid h-11 w-11 place-items-center rounded-full bg-white/90 text-ink shadow-sm backdrop-blur active:scale-95">
+                  <ArrowLeft className="h-5 w-5" strokeWidth={1.8} />
+                </button>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    aria-label="Share"
+                    onClick={async () => {
+                      const url = absoluteUrl(productUrl(product));
+                      try {
+                        if (navigator.share) await navigator.share({ title: product.name, url });
+                        else { await navigator.clipboard.writeText(url); toast.success("Link copied"); }
+                      } catch (e) { /* share sheet closed */ }
+                    }}
+                    className="grid h-11 w-11 place-items-center rounded-full bg-white/90 text-ink shadow-sm backdrop-blur active:scale-95"
+                  >
+                    <Share2 className="h-[18px] w-[18px]" strokeWidth={1.8} />
+                  </button>
+                  {['women', 'men'].includes(product.category) && (
+                    <button type="button" onClick={() => setShowFittingRoom(true)} className="flex h-11 items-center gap-1.5 rounded-full bg-white/90 px-3.5 text-xs font-bold text-ink shadow-sm backdrop-blur active:scale-95">
+                      <Shirt className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" /> Try on
+                    </button>
+                  )}
+                </div>
+              </div>
               <div
                 className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                 tabIndex={0}
@@ -389,9 +418,9 @@ export default function ProductDetails() {
                 ))}
               </div>
               {productImages.length > 1 && (
-                <div className="mt-3 flex justify-center gap-1.5" aria-hidden="true">
+                <div className="pointer-events-none absolute inset-x-0 bottom-9 flex justify-center gap-1.5" aria-hidden="true">
                   {productImages.map((_, i) => (
-                    <span key={i} className={`h-1.5 rounded-full transition-all ${i === selectedImage ? 'w-5 bg-rose-600' : 'w-1.5 bg-rose-200'}`} />
+                    <span key={i} className={`h-1.5 rounded-full shadow-sm transition-all ${i === selectedImage ? 'w-[18px] bg-white' : 'w-1.5 bg-white/60'}`} />
                   ))}
                 </div>
               )}
@@ -423,9 +452,9 @@ export default function ProductDetails() {
           </div>
 
           {/* Product Info */}
-          <div className="space-y-6">
-            <Badge variant="outline" className="text-pink-600 border-pink-200">{product.category}</Badge>
-            <h1 className="text-2xl md:text-4xl font-bold text-gray-900">{product.name}</h1>
+          <div className="space-y-6 max-md:relative max-md:z-10 max-md:-mx-4 max-md:-mt-12 max-md:space-y-5 max-md:rounded-t-3xl max-md:bg-cream max-md:px-5 max-md:pt-5">
+            <Badge variant="outline" className="text-pink-600 border-pink-200 max-md:border-0 max-md:p-0 max-md:text-[10px] max-md:font-bold max-md:uppercase max-md:tracking-[0.22em] max-md:text-ink-muted">{product.category}</Badge>
+            <h1 className="text-2xl md:text-4xl font-bold text-gray-900 max-md:!mt-1 max-md:font-display max-md:text-[26px] max-md:font-semibold max-md:leading-tight max-md:text-ink">{product.name}</h1>
             {product.vendor_name && (
               <p className="-mt-3 text-sm text-ink-soft">
                 Sold and shipped by{' '}
@@ -436,9 +465,9 @@ export default function ProductDetails() {
             )}
             
             <div className="flex items-center gap-4">
-              <span className="text-3xl font-bold text-pink-600">${Number(product.price || 0).toFixed(2)}</span>
+              <span className="text-3xl font-bold text-pink-600 max-md:font-display max-md:text-[28px] max-md:font-semibold">${Number(product.price || 0).toFixed(2)}</span>
               {product.sale && product.original_price && (
-                <span className="text-xl text-ink-muted line-through">${Number(product.original_price || 0).toFixed(2)}</span>
+                <span className="text-xl text-ink-muted line-through max-md:text-sm">${Number(product.original_price || 0).toFixed(2)}</span>
               )}
               {product.rating_count > 0 && (
                 <a href="#reviews" className="flex items-center gap-1">

@@ -11,6 +11,8 @@ import { SITE } from "@/config/site";
 import { homeTiles } from "@/api/apiClient";
 import CategoryCircle from "../components/CategoryCircle";
 import { ALL_FAQS, faqJsonLd } from "@/content/faqs";
+import useIsPhone from "@/hooks/useIsPhone";
+import MobileHome from "../components/mobile/MobileHome";
 
 // Category circles. Managed in Admin -> Homepage; these are shown if that list can't be loaded.
 const tilePhoto = (id) => pexels(id, 360, 360);
@@ -52,6 +54,7 @@ export default function Home() {
   const [featuredProducts, setFeaturedProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [tiles, setTiles] = useState(DEFAULT_TILES);
+  const phone = useIsPhone();
 
   useEffect(() => {
     homeTiles.list().then(list => { if (Array.isArray(list) && list.length) setTiles(list); }).catch(() => {});
@@ -73,6 +76,7 @@ export default function Home() {
         jsonLd={faqJsonLd(HOME_FAQS)}
       />
 
+      {phone ? <MobileHome tiles={tiles} featured={featuredProducts} /> : <>
       <HeroSection />
 
       {/* Category portals */}
@@ -206,8 +210,10 @@ export default function Home() {
         </div>
       </section>
 
+      </>}
+
       {/* Answers - plain, quotable facts for search and AI answer engines */}
-      <section aria-labelledby="faq-heading" className="container-x grid gap-14 pt-20 md:pt-28 lg:grid-cols-[1fr_1.6fr]">
+      <section aria-labelledby="faq-heading" className="container-x grid gap-14 pt-20 max-md:gap-8 max-md:pt-10 md:pt-28 lg:grid-cols-[1fr_1.6fr]">
         <div>
           <img src="/images/kamistor-mark.png" alt="" className="h-14 w-auto" />
           <p className="mt-4 font-script text-3xl text-rose-600">From Sacramento</p>

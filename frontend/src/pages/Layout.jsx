@@ -11,11 +11,16 @@ import EnhancedSearch from "../components/EnhancedSearch";
 import { WhatsAppButton } from "../components/Consultation";
 import { SITE, POLICIES } from "@/config/site";
 import { payments as paymentsApi } from "@/api/apiClient";
+import useIsPhone from "@/hooks/useIsPhone";
+import { AppChromeContext } from "../components/mobile/AppChrome";
 
 const SOCIAL_ICONS = { instagram: Instagram, facebook: Facebook, youtube: Youtube };
 
 // Pages that render their own full-screen chrome (no storefront header/footer)
 const BARE_PAGES = ["Admin", "Atelier", "Seller"];
+
+// Pages that draw their own app-style top bar on phones
+const OWN_PHONE_HEADER = ["Shop", "Cart", "ProductDetails"];
 
 const MAIN_NAV = [
   { name: "Women", category: "women" },
@@ -44,6 +49,7 @@ export default function Layout({ children, currentPageName }) {
   };
 
   const bare = BARE_PAGES.includes(currentPageName);
+  const phone = useIsPhone();
 
   const loadCounts = useCallback(async (currentUser) => {
     try {
@@ -137,7 +143,7 @@ export default function Layout({ children, currentPageName }) {
       </a>
 
       {/* Service bar - facts only */}
-      <div className="bg-night text-rose-50">
+      <div className="bg-night text-rose-50 max-md:hidden">
         <ul className="container-x flex h-9 items-center justify-center gap-10 text-[12px] font-medium md:justify-between">
           <li className="flex items-center gap-2"><Truck className="h-3.5 w-3.5 text-saffron" aria-hidden="true" />Free US delivery on orders over ${POLICIES.freeShippingThreshold}</li>
           <li className="hidden items-center gap-2 md:flex"><Scissors className="h-3.5 w-3.5 text-saffron" aria-hidden="true" />Made to measure in Sacramento</li>
@@ -145,7 +151,7 @@ export default function Layout({ children, currentPageName }) {
         </ul>
       </div>
 
-      <header className="sticky top-0 z-40 border-b border-rose-100 bg-cream/95 backdrop-blur supports-[backdrop-filter]:bg-cream/90">
+      <header className="sticky top-0 z-40 max-md:hidden border-b border-rose-100 bg-cream/95 backdrop-blur supports-[backdrop-filter]:bg-cream/90">
         {/* Row 1: logo · search · account */}
         <div className="container-x flex h-[72px] items-center gap-4 md:h-[88px] md:gap-8">
           <button type="button" className="-ml-2 p-2 lg:hidden" onClick={() => setMobileMenuOpen(true)} aria-label="Open menu" aria-expanded={mobileMenuOpen}>
@@ -252,6 +258,33 @@ export default function Layout({ children, currentPageName }) {
         </nav>
       </header>
 
+      {/* Phones: app-style top bar */}
+      {phone && !OWN_PHONE_HEADER.includes(currentPageName) && (
+        <header className="sticky top-0 z-40 border-b border-rose-100/70 bg-cream/95 backdrop-blur md:hidden">
+          <div className="flex h-14 items-center justify-between pl-4 pr-2">
+            <Link to="/" className="flex items-center gap-2" aria-label="Kamistor home">
+              <img src="/images/kamistor-mark.png" alt="" width="148" height="192" className="h-[34px] w-auto" />
+              <img src="/images/kamistor-wordmark.png" alt="Kamistor" width="699" height="96" className="h-[17px] w-auto" />
+            </Link>
+            <div className="flex items-center">
+              {currentPageName !== "Home" && (
+                <button type="button" onClick={() => setShowSearch(true)} className="grid h-11 w-11 place-items-center text-ink" aria-label="Search">
+                  <Search className="h-[22px] w-[22px]" strokeWidth={1.7} />
+                </button>
+              )}
+              <Link to={createPageUrl("Wishlist")} className="relative grid h-11 w-11 place-items-center text-ink" aria-label={`Wishlist, ${wishlistCount} items`}>
+                <Heart className="h-[22px] w-[22px]" strokeWidth={1.7} aria-hidden="true" />
+                {wishlistCount > 0 && <AppBadge value={wishlistCount} />}
+              </Link>
+              <Link to={createPageUrl("Cart")} className="relative grid h-11 w-11 place-items-center text-ink" aria-label={`Bag, ${cartCount} items`}>
+                <ShoppingBag className="h-[22px] w-[22px]" strokeWidth={1.7} aria-hidden="true" />
+                {cartCount > 0 && <AppBadge value={cartCount} />}
+              </Link>
+            </div>
+          </div>
+        </header>
+      )}
+
       {/* Mobile drawer */}
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
@@ -304,7 +337,9 @@ export default function Layout({ children, currentPageName }) {
       )}
 
       <main id="main" className="flex-1">
-        {children}
+        <AppChromeContext.Provider value={{ cartCount, openSearch: () => setShowSearch(true) }}>
+          {children}
+        </AppChromeContext.Provider>
       </main>
 
       <SiteFooter user={user} onLogout={handleLogout} onStyleQuiz={() => setShowAIHelper(true)} />
@@ -312,16 +347,16 @@ export default function Layout({ children, currentPageName }) {
       {/* App-style tab bar on phones and tablets (product pages show their own buy bar instead) */}
       {currentPageName !== 'ProductDetails' && (
         <>
-          <div className="h-[calc(64px+env(safe-area-inset-bottom))] lg:hidden" aria-hidden="true" />
+          <div className={`h-[calc(64px+env(safe-area-inset-bottom))] lg:hidden ${currentPageName === 'Cart' && cartCount > 0 ? 'max-md:hidden' : ''}`} aria-hidden="true" />
           <nav
             aria-label="Quick navigation"
-            className="fixed inset-x-0 bottom-0 z-40 border-t border-rose-100 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-16px_rgba(74,13,38,0.35)] backdrop-blur lg:hidden"
+            className={`fixed inset-x-0 bottom-0 z-40 border-t border-rose-100 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-16px_rgba(74,13,38,0.35)] backdrop-blur lg:hidden ${currentPageName === 'Cart' && cartCount > 0 ? 'max-md:hidden' : ''}`}
           >
             <ul className="grid h-16 grid-cols-5">
               {[
                 { label: 'Home', to: '/', icon: HomeIcon, active: currentPageName === 'Home' },
                 { label: 'Shop', to: createPageUrl('Shop'), icon: LayoutGrid, active: currentPageName === 'Shop' },
-                { label: 'Custom', to: createPageUrl('CustomClothing'), icon: Scissors, active: currentPageName === 'CustomClothing' },
+                { label: phone ? 'Tailored' : 'Custom', to: createPageUrl('CustomClothing'), icon: Scissors, active: currentPageName === 'CustomClothing' },
                 { label: 'Bag', to: createPageUrl('Cart'), icon: ShoppingBag, active: currentPageName === 'Cart' || currentPageName === 'Checkout', count: cartCount },
                 user
                   ? { label: user.role === 'admin' ? 'Admin' : 'Account', to: createPageUrl(user.role === 'admin' ? 'Admin' : user.role === 'tailor' ? 'Atelier' : 'AccountDashboard'), icon: UserIcon, active: ['AccountDashboard', 'Wishlist'].includes(currentPageName) }
@@ -370,6 +405,15 @@ function NavItem({ to, active, children, ...props }) {
   );
 }
 
+// Bag / wishlist count on the phone top bar
+function AppBadge({ value }) {
+  return (
+    <span className="absolute right-1 top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-rose-600 px-1 text-[11px] font-bold leading-none text-white" aria-hidden="true">
+      {value > 99 ? '99+' : value}
+    </span>
+  );
+}
+
 function CountDot({ value }) {
   return (
     <span className="absolute right-0 top-0 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-none text-white" aria-hidden="true">
@@ -407,7 +451,7 @@ function SiteFooter({ user, onLogout, onStyleQuiz }) {
   }, []);
 
   return (
-    <footer className="mt-24 text-ink">
+    <footer className="mt-24 text-ink max-md:mt-12">
       <WhatsAppButton />
 
       {/* Newsletter banner */}

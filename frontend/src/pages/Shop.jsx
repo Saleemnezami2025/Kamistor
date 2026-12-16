@@ -12,6 +12,10 @@ import { Button } from "@/components/ui/button";
 import OutfitBuilderModal from "@/components/OutfitBuilderModal";
 import CATEGORY_PAGES from "@/content/categoryCopy.json";
 import { faqJsonLd } from "@/content/faqs";
+import useIsPhone from "@/hooks/useIsPhone";
+import AppTile from "../components/mobile/AppTile";
+import { AppBar, BottomSheet } from "../components/mobile/AppChrome";
+import { ChevronDown, Check } from "lucide-react";
 
 export default function Shop() {
   const location = useLocation();
@@ -26,6 +30,14 @@ export default function Shop() {
   const [searchTerm, setSearchTerm] = useState("");
   const [authRequired, setAuthRequired] = useState(false);
   const [showOutfitBuilder, setShowOutfitBuilder] = useState(false);
+  const phone = useIsPhone();
+  const [sheet, setSheet] = useState(null); // phones: "filter" | "sort"
+  const [subcats, setSubcats] = useState([]);
+
+  useEffect(() => {
+    if (!phone) return;
+    Category.list("sort_order").then(list => setSubcats((list || []).filter(c => c.is_active !== false && c.parent_category))).catch(() => {});
+  }, [phone]);
 
   const routeParams = useParams();
   const navigate = useNavigate();
@@ -191,13 +203,36 @@ export default function Shop() {
         noindex={Boolean(searchTerm)}
         jsonLd={!searchTerm && pageFaqs.length ? faqJsonLd(pageFaqs) : undefined}
       />
+      {phone && (
+        <PhoneShop
+          title={displayTitle}
+          intro={!searchTerm ? (page?.intro || copy.blurb) : ""}
+          loading={loading}
+          products={filteredProducts}
+          category={category}
+          subcategory={subcategory}
+          subcats={subcats}
+          sizeOptions={sizeOptions}
+          sizeFilter={sizeFilter}
+          setSizeFilter={setSizeFilter}
+          sort={sort}
+          setSort={setSort}
+          sheet={sheet}
+          setSheet={setSheet}
+          onOutfit={() => setShowOutfitBuilder(true)}
+          searchTerm={searchTerm}
+        />
+      )}
+      {!phone && <>
       <header className="container-x border-b border-ink/10 pb-8 pt-12 md:pt-16">
         <p className="eyebrow">Shop</p>
         <h1 className="mt-3 font-display text-5xl md:text-6xl">{displayTitle}</h1>
         {!searchTerm && <p className="mt-3 max-w-3xl text-ink-soft">{page?.intro || copy.blurb}</p>}
       </header>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-12">
+      </>}
+      <div className={phone ? "px-4" : "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-12"}>
+        {!phone && <>
         {/* Filters and Sorting */}
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8 border-b border-pink-100 pb-4">
           <div className="flex items-center gap-2 flex-wrap">
@@ -266,6 +301,7 @@ export default function Shop() {
           </div>
         )}
 
+        </>}
         {!loading && filteredProducts.length === 0 && !authRequired && (
           <div className="text-center col-span-full py-16">
             <p className="text-gray-600 text-lg">
@@ -278,7 +314,7 @@ export default function Shop() {
 
         {/* Questions about this collection (also given to Google and AI assistants as FAQ data) */}
         {!searchTerm && pageFaqs.length > 0 && (
-          <section aria-labelledby="collection-faq" className="mx-auto mt-20 max-w-3xl">
+          <section aria-labelledby="collection-faq" className="mx-auto mt-20 max-w-3xl max-md:mt-12">
             <h2 id="collection-faq" className="font-display text-3xl text-ink md:text-4xl">Good to know</h2>
             <div className="mt-6 divide-y divide-rose-200 border-y border-rose-200">
               {pageFaqs.map((f, i) => (
@@ -302,5 +338,117 @@ export default function Shop() {
         />
       </div>
     </div>
+  );
+}
+
+const SORTS = [
+  { value: "newest", label: "Newest" },
+  { value: "price-asc", label: "Price: low to high" },
+  { value: "price-desc", label: "Price: high to low" }
+];
+
+// Phones: app-style collection screen
+function PhoneShop({ title, intro, loading, products, category, subcategory, subcats, sizeOptions, sizeFilter, setSizeFilter, sort, setSort, sheet, setSheet, onOutfit, searchTerm }) {
+  const activeFilters = (category !== "all" ? 1 : 0) + (subcategory ? 1 : 0) + (sizeFilter ? 1 : 0);
+  const sortLabel = SORTS.find(x => x.value === sort)?.label || "Newest";
+  const chip = (on) => `h-9 min-w-[48px] shrink-0 rounded-full border px-3.5 text-[13px] font-semibold transition-colors ${on ? "border-rose-600 bg-rose-600 text-white" : "border-rose-200 bg-white text-ink"}`;
+  return (
+    <>
+      <AppBar title={title} subtitle={loading ? "Loading…" : `${products.length} ${products.length === 1 ? "style" : "styles"}`} />
+      <h1 className="sr-only">{title}</h1>
+
+      {/* Sticky filter + sort */}
+      <div className="sticky top-14 z-30 grid grid-cols-2 border-b border-rose-100 bg-white">
+        <button type="button" onClick={() => setSheet("filter")} className="flex h-[46px] items-center justify-center gap-2 border-r border-rose-100 text-sm font-semibold text-ink">
+          <SlidersHorizontal className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden="true" /> Filter
+          {activeFilters > 0 && <span className="grid h-5 min-w-[20px] place-items-center rounded-full bg-rose-600 px-1 text-[11px] text-white">{activeFilters}</span>}
+        </button>
+        <button type="button" onClick={() => setSheet("sort")} className="flex h-[46px] items-center justify-center gap-1.5 text-sm font-semibold text-ink">
+          Sort: {sortLabel.replace("Price: ", "")} <ChevronDown className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
+
+      {/* Size chips */}
+      {sizeOptions.length > 0 && (
+        <div role="group" aria-label="Show only my size" className="flex gap-2 overflow-x-auto px-4 py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {sizeOptions.map(sz => (
+            <button key={sz} type="button" aria-pressed={sizeFilter === sz} onClick={() => setSizeFilter(f => (f === sz ? "" : sz))} className={chip(sizeFilter === sz)}>{sz}</button>
+          ))}
+        </div>
+      )}
+
+      {intro && <div className="px-4 pb-3"><p className="line-clamp-2 text-[13px] leading-relaxed text-ink-soft">{intro}</p></div>}
+
+      {/* Products */}
+      <div className="grid grid-cols-2 gap-x-3 gap-y-[18px] px-4 pt-0.5">
+        {loading
+          ? [...Array(6)].map((_, i) => (
+              <div key={i} className="animate-pulse">
+                <div className="aspect-[3/4] rounded-[14px] bg-rose-100" />
+                <div className="mt-2 h-3.5 w-3/4 rounded bg-rose-100" />
+                <div className="mt-1.5 h-3.5 w-1/3 rounded bg-rose-100" />
+              </div>
+            ))
+          : products.map(p => <AppTile key={p.id} product={p} />)}
+      </div>
+
+      {/* Filter sheet */}
+      <BottomSheet
+        open={sheet === "filter"}
+        title="Filter"
+        onClose={() => setSheet(null)}
+        footer={
+          <div className="flex gap-3">
+            <Link to={searchTerm ? `/shop?search=${encodeURIComponent(searchTerm)}` : "/shop"} onClick={() => { setSizeFilter(""); setSheet(null); }} className="flex h-12 flex-1 items-center justify-center rounded-2xl border border-rose-200 bg-white text-sm font-semibold text-ink">Clear all</Link>
+            <button type="button" onClick={() => setSheet(null)} className="h-12 flex-[2] rounded-2xl bg-rose-600 text-sm font-bold text-white">Show {products.length} {products.length === 1 ? "style" : "styles"}</button>
+          </div>
+        }
+      >
+        <p className="mb-2 mt-2 text-xs font-bold uppercase tracking-[0.18em] text-ink-muted">Category</p>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/shop" onClick={() => setSheet(null)} className={`${chip(category === "all")} inline-flex items-center`}>All</Link>
+          {CATEGORIES.map(c => (
+            <Link key={c} to={categoryUrl(c)} onClick={() => setSheet(null)} className={`${chip(category === c && !subcategory)} inline-flex items-center capitalize`}>{c}</Link>
+          ))}
+        </div>
+        {category !== "all" && subcats.some(c => c.parent_category === category) && (
+          <>
+            <p className="mb-2 mt-5 text-xs font-bold uppercase tracking-[0.18em] text-ink-muted">Type</p>
+            <div className="flex flex-wrap gap-2">
+              {subcats.filter(c => c.parent_category === category).map(c => (
+                <Link key={c.id} to={categoryUrl(category, c.slug)} onClick={() => setSheet(null)} className={`${chip(subcategory === c.slug)} inline-flex items-center`}>{c.name}</Link>
+              ))}
+            </div>
+          </>
+        )}
+        {sizeOptions.length > 0 && (
+          <>
+            <p className="mb-2 mt-5 text-xs font-bold uppercase tracking-[0.18em] text-ink-muted">Size in stock</p>
+            <div className="flex flex-wrap gap-2">
+              {sizeOptions.map(sz => (
+                <button key={sz} type="button" aria-pressed={sizeFilter === sz} onClick={() => setSizeFilter(f => (f === sz ? "" : sz))} className={chip(sizeFilter === sz)}>{sz}</button>
+              ))}
+            </div>
+          </>
+        )}
+        <button type="button" onClick={() => { setSheet(null); onOutfit(); }} className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl border border-rose-200 bg-white py-3 text-sm font-semibold text-rose-600">
+          <Sparkles className="h-4 w-4" aria-hidden="true" /> Build your outfit
+        </button>
+      </BottomSheet>
+
+      {/* Sort sheet */}
+      <BottomSheet open={sheet === "sort"} title="Sort by" onClose={() => setSheet(null)}>
+        <ul className="divide-y divide-rose-100" role="radiogroup" aria-label="Sort products">
+          {SORTS.map(o => (
+            <li key={o.value}>
+              <button type="button" role="radio" aria-checked={sort === o.value} onClick={() => { setSort(o.value); setSheet(null); }} className="flex w-full items-center justify-between py-4 text-left text-[15px] text-ink">
+                <span className={sort === o.value ? "font-semibold text-rose-600" : ""}>{o.label}</span>
+                {sort === o.value && <Check className="h-5 w-5 text-rose-600" aria-hidden="true" />}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </BottomSheet>
+    </>
   );
 }

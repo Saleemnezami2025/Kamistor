@@ -10,6 +10,9 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Trash2, Plus, Minus, ShoppingBag } from "lucide-react";
 import ProductRecommendations from "../components/ProductRecommendations";
+import useIsPhone from "@/hooks/useIsPhone";
+import { AppBar } from "../components/mobile/AppChrome";
+import { Lock, X } from "lucide-react";
 
 export default function CartPage() {
   const navigate = useNavigate();
@@ -19,6 +22,7 @@ export default function CartPage() {
   const [user, setUser] = useState(null);
   const [isGuest, setIsGuest] = useState(false);
   const [storeSettings, setStoreSettings] = useState(null);
+  const phone = useIsPhone();
 
   const loadCart = useCallback(async () => {
     setLoading(true);
@@ -139,6 +143,22 @@ export default function CartPage() {
   // Get cart products for recommendations
   const cartProducts = cartItems.map(item => products[item.product_id]).filter(Boolean);
 
+  if (phone) {
+    return (
+      <PhoneBag
+        loading={loading}
+        cartItems={cartItems}
+        products={products}
+        subtotal={subtotal}
+        shipping={shipping}
+        total={total}
+        freeShippingThreshold={freeShippingThreshold}
+        updateQuantity={updateQuantity}
+        removeItem={removeItem}
+      />
+    );
+  }
+
   if (loading) {
     return (
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
@@ -248,6 +268,92 @@ export default function CartPage() {
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+// Phones: app-style bag with a checkout bar in thumb reach
+function PhoneBag({ loading, cartItems, products, subtotal, shipping, total, freeShippingThreshold, updateQuantity, removeItem }) {
+  const lines = cartItems.filter(item => products[item.product_id]);
+  const count = lines.reduce((n, item) => n + item.quantity, 0);
+  const money = (n) => `$${Number(n || 0).toFixed(2)}`;
+  const left = Math.max(0, (Number(freeShippingThreshold) || 0) - subtotal);
+  const progress = freeShippingThreshold ? Math.min(100, (subtotal / freeShippingThreshold) * 100) : 100;
+
+  return (
+    <div className="min-h-screen bg-cream pb-[calc(96px+env(safe-area-inset-bottom))]">
+      <AppBar title={`Your bag${loading ? "" : ` (${count})`}`} fallback="/shop" search={false} bag={false} />
+      <h1 className="sr-only">Your bag</h1>
+
+      {loading ? (
+        <div className="space-y-4 px-4 pt-4">
+          {[0, 1].map(i => <div key={i} className="flex animate-pulse gap-3"><div className="h-28 w-[84px] rounded-xl bg-rose-100" /><div className="flex-1 space-y-2 pt-1"><div className="h-4 w-3/4 rounded bg-rose-100" /><div className="h-3 w-1/2 rounded bg-rose-100" /></div></div>)}
+        </div>
+      ) : lines.length === 0 ? (
+        <div className="px-6 pt-16 text-center">
+          <span className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-blush text-rose-600"><ShoppingBag className="h-9 w-9" strokeWidth={1.5} aria-hidden="true" /></span>
+          <h2 className="mt-5 font-display text-3xl text-ink">Your bag is empty</h2>
+          <p className="mt-2 text-sm text-ink-soft">Find something you love — it will wait for you here.</p>
+          <Link to={createPageUrl("Shop")} className="mt-7 inline-flex h-12 items-center rounded-2xl bg-rose-600 px-8 text-sm font-bold text-white">Start shopping</Link>
+        </div>
+      ) : (
+        <>
+          {/* Free shipping progress */}
+          {freeShippingThreshold > 0 && (
+            <div className="mx-4 mt-1 rounded-[14px] bg-blush px-3.5 py-3">
+              <p className="text-[13px] font-bold text-rose-700">
+                {left > 0 ? <>Add {money(left)} more for free US shipping</> : <>You&apos;ve unlocked free US shipping</>}
+              </p>
+              <div className="mt-2 h-1.5 rounded-full bg-white"><div className="h-1.5 rounded-full bg-rose-600 transition-all" style={{ width: `${progress}%` }} /></div>
+            </div>
+          )}
+
+          {/* Items */}
+          <ul className="px-4 pt-1.5">
+            {lines.map(item => {
+              const product = products[item.product_id];
+              const options = [item.color, item.size && `Size ${item.size}`].filter(Boolean).join(" · ");
+              return (
+                <li key={item.id || `${item.product_id}-${item.size}-${item.color}`} className="flex gap-3 border-b border-rose-100 py-3.5">
+                  <img src={product.images?.[0]} alt={product.name} className="h-28 w-[84px] shrink-0 rounded-xl object-cover object-top" />
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <div className="flex justify-between gap-2">
+                      <span className="text-sm font-semibold leading-snug text-ink">{product.name}</span>
+                      <button type="button" onClick={() => removeItem(item.id || item.product_id)} aria-label={`Remove ${product.name}`} className="-mr-2 -mt-1.5 grid h-8 w-8 shrink-0 place-items-center text-ink-muted">
+                        <X className="h-[18px] w-[18px]" aria-hidden="true" />
+                      </button>
+                    </div>
+                    {options && <span className="text-xs text-ink-muted">{options}</span>}
+                    <div className="mt-auto flex items-center justify-between">
+                      <div className="flex items-center rounded-full border border-rose-200 bg-white">
+                        <button type="button" onClick={() => updateQuantity(item, item.quantity - 1)} aria-label="Fewer" className="grid h-9 w-9 place-items-center text-ink"><Minus className="h-4 w-4" /></button>
+                        <span className="min-w-[22px] text-center text-sm font-bold tabular-nums">{item.quantity}</span>
+                        <button type="button" onClick={() => updateQuantity(item, item.quantity + 1)} aria-label="More" className="grid h-9 w-9 place-items-center text-ink"><Plus className="h-4 w-4" /></button>
+                      </div>
+                      <span className="font-display text-[19px] font-semibold text-rose-600">{money((product.price || 0) * item.quantity)}</span>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+
+          {/* Summary */}
+          <dl className="mx-4 mt-3.5 space-y-2 rounded-2xl border border-rose-100 bg-white px-4 py-3.5 text-sm">
+            <div className="flex justify-between"><dt className="text-ink-soft">Subtotal</dt><dd className="font-semibold">{money(subtotal)}</dd></div>
+            <div className="flex justify-between"><dt className="text-ink-soft">Shipping</dt><dd className={`font-semibold ${shipping === 0 ? "text-emerald-700" : ""}`}>{shipping === 0 ? "Free" : money(shipping)}</dd></div>
+            <div className="flex justify-between"><dt className="text-ink-soft">Sales tax</dt><dd className="text-ink-soft">At checkout</dd></div>
+            <div className="flex justify-between border-t border-rose-100 pt-2"><dt className="font-bold">Total</dt><dd className="font-display text-[22px] font-semibold">{money(total)}</dd></div>
+          </dl>
+
+          {/* Checkout bar */}
+          <div className="fixed inset-x-0 bottom-0 z-40 border-t border-rose-100 bg-white/95 px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] backdrop-blur">
+            <Link to={createPageUrl("Checkout")} className="flex h-[54px] items-center justify-center gap-2 rounded-2xl bg-rose-600 text-base font-bold text-white active:scale-[0.99]">
+              <Lock className="h-[18px] w-[18px]" aria-hidden="true" /> Checkout securely · {money(total)}
+            </Link>
+          </div>
+        </>
+      )}
     </div>
   );
 }
