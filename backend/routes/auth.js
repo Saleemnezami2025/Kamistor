@@ -270,6 +270,37 @@ router.get('/users', auth, async (req, res) => {
   }
 });
 
+// Admin: block / unblock a customer, or set their store credit.
+// Staff accounts are managed under Tailors & Staff; admins can't be changed here.
+router.put('/users/:id', requireRole('admin'), async (req, res) => {
+  try {
+    if (req.params.id === req.user.id) return res.status(400).json({ error: "You can't change your own account here" });
+    const [rows] = await pool.query('SELECT id, role FROM users WHERE id = ?', [req.params.id]);
+    if (!rows[0]) return res.status(404).json({ error: 'Customer not found' });
+    if (rows[0].role === 'admin') return res.status(403).json({ error: 'Admin accounts are managed under Tailors & Staff' });
+
+    const sets = [];
+    const params = [];
+    if (req.body.is_active !== undefined) {
+      sets.push('is_active = ?');
+      params.push(req.body.is_active === true || req.body.is_active === 'true');
+    }
+    if (req.body.store_credit !== undefined) {
+      const credit = Number(req.body.store_credit);
+      if (!Number.isFinite(credit) || credit < 0 || credit > 100000) return res.status(400).json({ error: 'Store credit must be between $0 and $100,000' });
+      sets.push('store_credit = ?');
+      params.push(Math.round(credit * 100) / 100);
+    }
+    if (!sets.length) return res.status(400).json({ error: 'Nothing to change' });
+    params.push(req.params.id);
+    // A blocked account is signed out everywhere at once (the auth check reads is_active on every request)
+    await pool.query(`UPDATE users SET ${sets.join(', ')}, updated_date = NOW() WHERE id = ?`, params);
+    res.json({ message: 'Customer updated' });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Update current user
 router.put('/me', auth, async (req, res) => {
   try {

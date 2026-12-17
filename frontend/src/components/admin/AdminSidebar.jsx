@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import {
@@ -20,24 +20,27 @@ import {
         UserPlus,
         Wallet,
         LayoutGrid,
-        Activity
+        Activity,
+        Inbox
       } from "lucide-react";
+import { adminOverview } from "@/api/apiClient";
 
 export const ADMIN_MENU = [
   { section: "Store" },
   { id: "dashboard", label: "Dashboard", icon: BarChart3 },
-  { id: "orders", label: "Orders", icon: ShoppingCart },
-  { id: "products", label: "Products", icon: Package },
+  { id: "orders", label: "Orders", icon: ShoppingCart, badge: (a) => a.orders_to_ship },
+  { id: "messages", label: "Messages", icon: Inbox, badge: (a) => a.messages_unread },
+  { id: "products", label: "Products", icon: Package, badge: (a) => a.products_review },
   { id: "categories", label: "Categories", icon: Tag },
   { id: "homepage", label: "Homepage", icon: LayoutGrid },
-  { id: "reviews", label: "Reviews", icon: MessageSquare },
+  { id: "reviews", label: "Reviews", icon: MessageSquare, badge: (a) => a.reviews_pending },
   { section: "Made to measure" },
-  { id: "custom_orders", label: "Custom Orders", icon: Scissors },
+  { id: "custom_orders", label: "Custom Orders", icon: Scissors, badge: (a) => a.custom_orders_action },
   { id: "custom_products", label: "Garments & Fabrics", icon: Shirt },
   { section: "Partners" },
-  { id: "applications", label: "Applications", icon: UserPlus },
+  { id: "applications", label: "Applications", icon: UserPlus, badge: (a) => a.applications_waiting + a.documents_pending },
   { id: "staff", label: "Tailors & Staff", icon: UserCog },
-  { id: "sellers", label: "Sellers", icon: Store },
+  { id: "sellers", label: "Sellers", icon: Store, badge: (a) => a.listing_reports_open },
   { id: "payouts", label: "Payouts", icon: Wallet },
   { section: "Customers" },
   { id: "customers", label: "Customers", icon: Users },
@@ -49,8 +52,20 @@ export const ADMIN_MENU = [
   { id: "settings", label: "Settings", icon: Settings },
 ];
 
+// Counts of what is waiting, refreshed when the owner moves between sections
+export function useAttention(activeTab) {
+  const [attention, setAttention] = useState(null);
+  useEffect(() => {
+    let live = true;
+    adminOverview.attention().then(a => { if (live) setAttention(a); }).catch(() => {});
+    return () => { live = false; };
+  }, [activeTab]);
+  return attention;
+}
+
 export default function AdminSidebar({ activeTab, setActiveTab, user, onLogout }) {
   const displayUser = user || {};
+  const attention = useAttention(activeTab);
 
   return (
     <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col border-r border-gray-200 bg-white lg:flex">
@@ -80,6 +95,11 @@ export default function AdminSidebar({ activeTab, setActiveTab, user, onLogout }
           >
             <item.icon className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{item.label}</span>
+            {attention && item.badge && item.badge(attention) > 0 && (
+              <span className={`ml-auto rounded-full px-2 text-xs font-bold ${activeTab === item.id ? "bg-white text-gray-900" : "bg-pink-600 text-white"}`}>
+                {item.badge(attention)}<span className="sr-only"> waiting</span>
+              </span>
+            )}
           </button>
         ))}
       </nav>

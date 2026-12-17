@@ -42,8 +42,9 @@ export const User = {
   list: async () => {
     return await api.auth.listUsers();
   },
+  // Admin: change another account (block / unblock, store credit)
   update: async (id, data) => {
-    return await api.auth.updateMe(data);
+    return await api.auth.updateUser(id, data);
   },
   updateMe: async (data) => {
     return await api.auth.updateMe(data);

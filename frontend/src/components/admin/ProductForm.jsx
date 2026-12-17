@@ -12,7 +12,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Loader2, Upload, X, Plus, Star, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { Checkbox } from "@/components/ui/checkbox";
 
 export default function ProductForm({ product, initialData, onSave, onCancel, sellerMode = false }) {
   const [formData, setFormData] = useState({
@@ -66,6 +65,12 @@ export default function ProductForm({ product, initialData, onSave, onCancel, se
         price: initialData.price ?? "",
         category: initialData.category || "women",
         categories: [initialData.category || "women"],
+        subcategory: initialData.subcategory || "",
+        fiber_content: initialData.fiber_content || "",
+        care_instructions: initialData.care_instructions || "",
+        origin: initialData.origin || "",
+        model_size: initialData.model_size || "",
+        model_height: initialData.model_height || "",
         sizes: initialData.sizes || [],
         colors: initialData.colors || [],
         images: initialData.images || [],
@@ -90,31 +95,15 @@ export default function ProductForm({ product, initialData, onSave, onCancel, se
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
-  const handleCategoryToggle = (category) => {
-    setFormData(prev => {
-      const categories = prev.categories || [];
-      const isSelected = categories.includes(category);
-      
-      let newCategories;
-      if (isSelected) {
-        newCategories = categories.filter(c => c !== category);
-      } else {
-        newCategories = [...categories, category];
-      }
-      
-      // Ensure at least one category is selected
-      if (newCategories.length === 0) {
-        toast.error("At least one category must be selected");
-        return prev;
-      }
-      
-      // Set primary category to first selected
-      return {
-        ...prev,
-        categories: newCategories,
-        category: newCategories[0]
-      };
-    });
+  // One main category per product (it decides where the product is listed)
+  const handleCategoryPick = (category) => {
+    setFormData(prev => ({
+      ...prev,
+      category,
+      categories: [category],
+      // A type from another section (e.g. "Boys" under Women) doesn't apply any more
+      subcategory: categories.some(c => c.slug === prev.subcategory && c.parent_category === category) ? prev.subcategory : ""
+    }));
   };
 
   const handleAddSize = (size) => {
@@ -323,6 +312,19 @@ export default function ProductForm({ product, initialData, onSave, onCancel, se
               <span className="font-normal text-gray-600"> · source price {initialData.source_price} {initialData.source_currency || ''}</span>
             )}
           </p>
+          <p className="mt-2 text-gray-800">
+            <span className="font-semibold">Listed under:</span>{' '}
+            <span className="capitalize">{initialData.category}</span>
+            {initialData.subcategory_name ? <> → {initialData.subcategory_name}</> : ' (no type matched — choose one below)'}
+            {initialData.category_reason && <span className="text-gray-500"> · {initialData.category_reason}</span>}
+          </p>
+          <p className="mt-1 text-gray-700">
+            Copied: {initialData.images?.length || 0} photos
+            {initialData.sizes?.length ? ` · ${initialData.sizes.length} sizes` : ''}
+            {initialData.colors?.length ? ` · ${initialData.colors.length} colours` : ''}
+            {initialData.fiber_content ? ` · fabric "${initialData.fiber_content}"` : ''}
+            {initialData.care_instructions ? ' · care' : ''}
+          </p>
           {initialData.warnings?.length > 0 && (
             <ul className="mt-2 list-disc space-y-1 pl-5 text-gray-700">
               {initialData.warnings.map(w => <li key={w}>{w}</li>)}
@@ -364,38 +366,38 @@ export default function ProductForm({ product, initialData, onSave, onCancel, se
       {/* Categories */}
       <Card>
         <CardHeader>
-          <CardTitle>Categories (Select Multiple)</CardTitle>
+          <CardTitle>Where it is listed</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="space-y-3">
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Main category">
             {["women", "men", "kids"].map(cat => (
-              <div key={cat} className="flex items-center space-x-3">
-                <Checkbox
-                  id={`category-${cat}`}
-                  checked={formData.categories?.includes(cat) || false}
-                  onCheckedChange={() => handleCategoryToggle(cat)}
-                />
-                <Label htmlFor={`category-${cat}`} className="text-sm font-medium capitalize cursor-pointer">
-                  {cat}
-                </Label>
-              </div>
+              <button
+                key={cat}
+                type="button"
+                role="radio"
+                aria-checked={formData.category === cat}
+                onClick={() => handleCategoryPick(cat)}
+                className={`rounded-full border px-5 py-2 text-sm font-medium capitalize ${formData.category === cat ? "border-pink-600 bg-pink-600 text-white" : "border-gray-300 bg-white text-gray-800 hover:border-pink-400"}`}
+              >
+                {cat}
+              </button>
             ))}
-          </div>
-          <div className="mt-3">
-            <p className="text-sm text-gray-600">
-              Selected: {formData.categories?.map(c => c.charAt(0).toUpperCase() + c.slice(1)).join(", ") || "None"}
-            </p>
           </div>
 
           <div className="space-y-2 mt-4">
-            <Label htmlFor="subcategory">Subcategory</Label>
-            <Select value={formData.subcategory} onValueChange={(val) => handleInputChange("subcategory", val)}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select subcategory" />
+            <Label htmlFor="subcategory">Type of clothing</Label>
+            <Select value={formData.subcategory || "none"} onValueChange={(val) => {
+              // The list can fire an empty change while categories are still loading: keep the chosen type
+              if (!val) return;
+              handleInputChange("subcategory", val === "none" ? "" : val);
+            }}>
+              <SelectTrigger id="subcategory">
+                <SelectValue placeholder="Choose a type" />
               </SelectTrigger>
               <SelectContent>
-                {categories.map(cat => (
-                  <SelectItem key={cat.id} value={cat.slug}>{cat.name}</SelectItem>
+                <SelectItem value="none">None — only in "{formData.category}"</SelectItem>
+                {categories.filter(cat => cat.parent_category === formData.category).map(cat => (
+                  <SelectItem key={cat.id} value={cat.slug}>{cat.name}{cat.is_active === false ? " (hidden)" : ""}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -459,16 +461,7 @@ export default function ProductForm({ product, initialData, onSave, onCancel, se
             </div>
           )}
 
-          <div className="space-y-2">
-            <Label htmlFor="tax_rate">Tax Rate (%)</Label>
-            <Input
-              id="tax_rate"
-              type="number"
-              step="0.01"
-              value={formData.tax_rate}
-              onChange={(e) => handleInputChange("tax_rate", e.target.value)}
-            />
-          </div>
+          <p className="text-xs text-gray-500">Sales tax is added at checkout from the delivery address (Settings → Sales tax).</p>
         </CardContent>
       </Card>
 
@@ -582,7 +575,8 @@ export default function ProductForm({ product, initialData, onSave, onCancel, se
                   type="button"
                   variant="destructive"
                   size="sm"
-                  className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity"
+                  className="absolute top-2 right-2 h-8 w-8 p-0 shadow"
+                  aria-label={`Remove photo ${index + 1}`}
                   onClick={() => handleRemoveImage(index)}
                 >
                   <X className="w-4 h-4" />

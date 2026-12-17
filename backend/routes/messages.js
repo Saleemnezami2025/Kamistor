@@ -37,6 +37,27 @@ router.get('/contact', admin, async (req, res) => {
   }
 });
 
+// Admin inbox: mark a message read / unread
+router.put('/contact/:id', admin, async (req, res) => {
+  try {
+    const [result] = await pool.query('UPDATE contact_messages SET is_read = ? WHERE id = ?', [req.body.is_read !== false, req.params.id]);
+    if (!result.affectedRows) return res.status(404).json({ error: 'Message not found' });
+    res.json({ message: 'Saved' });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.delete('/contact/:id', admin, async (req, res) => {
+  try {
+    const [result] = await pool.query('DELETE FROM contact_messages WHERE id = ?', [req.params.id]);
+    if (!result.affectedRows) return res.status(404).json({ error: 'Message not found' });
+    res.json({ message: 'Deleted' });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Newsletter signup (public) - idempotent so re-subscribing isn't an error
 router.post('/newsletter', async (req, res) => {
   try {

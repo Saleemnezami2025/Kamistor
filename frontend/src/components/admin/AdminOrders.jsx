@@ -34,7 +34,6 @@ export default function AdminOrders() {
   const [dateTo, setDateTo] = useState("");
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [showDetailsDialog, setShowDetailsDialog] = useState(false);
-  const [updatingStatus, setUpdatingStatus] = useState(false);
 
   useEffect(() => {
     loadOrders();
@@ -94,38 +93,6 @@ export default function AdminOrders() {
   const handleViewDetails = (order) => {
     setSelectedOrder(order);
     setShowDetailsDialog(true);
-  };
-
-  const handleUpdateStatus = async (orderId, newStatus) => {
-    setUpdatingStatus(true);
-    try {
-      const updates = {
-        status: newStatus,
-      };
-
-      // Add timestamp for specific status changes
-      if (newStatus === "shipped" && !selectedOrder.shipped_date) {
-        updates.shipped_date = new Date().toISOString();
-      }
-      if (newStatus === "delivered" && !selectedOrder.delivered_date) {
-        updates.delivered_date = new Date().toISOString();
-      }
-
-      await Order.update(orderId, updates);
-      toast.success(`Order status updated to ${newStatus}`);
-      
-      // Reload orders and update selected order
-      await loadOrders();
-      if (selectedOrder && selectedOrder.id === orderId) {
-        const updatedOrder = await Order.get(orderId);
-        setSelectedOrder(updatedOrder);
-      }
-    } catch (error) {
-      console.error("Error updating order status:", error);
-      toast.error("Failed to update order status");
-    } finally {
-      setUpdatingStatus(false);
-    }
   };
 
   const getStatusConfig = (status) => {
@@ -188,7 +155,10 @@ export default function AdminOrders() {
       shipped: orders.filter(o => o.status === "shipped").length,
       delivered: orders.filter(o => o.status === "delivered").length,
       cancelled: orders.filter(o => o.status === "cancelled").length,
-      totalRevenue: orders.reduce((sum, o) => sum + (o.total_amount || 0), 0)
+      // Money actually received: paid orders that weren't cancelled
+      totalRevenue: orders.filter(o => o.payment_status === "paid" && o.status !== "cancelled").reduce((sum, o) => sum + (Number(o.total_amount) || 0), 0),
+      unpaid: orders.filter(o => o.payment_status !== "paid" && o.status !== "cancelled").length,
+      toShip: orders.filter(o => o.payment_status === "paid" && ["pending", "confirmed", "processing"].includes(o.status)).length
     };
     return stats;
   };
@@ -220,8 +190,8 @@ export default function AdminOrders() {
           <CardContent className="pt-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-gray-600">Pending</p>
-                <p className="text-2xl font-bold">{stats.pending}</p>
+                <p className="text-sm text-gray-600">Waiting for payment</p>
+                <p className="text-2xl font-bold">{stats.unpaid}</p>
               </div>
               <Clock className="w-8 h-8 text-yellow-500" />
             </div>
@@ -231,8 +201,8 @@ export default function AdminOrders() {
           <CardContent className="pt-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-gray-600">Shipped</p>
-                <p className="text-2xl font-bold">{stats.shipped}</p>
+                <p className="text-sm text-gray-600">Paid — to send</p>
+                <p className="text-2xl font-bold">{stats.toShip}</p>
               </div>
               <Truck className="w-8 h-8 text-indigo-500" />
             </div>
@@ -242,7 +212,7 @@ export default function AdminOrders() {
           <CardContent className="pt-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-gray-600">Total Revenue</p>
+                <p className="text-sm text-gray-600">Revenue (paid)</p>
                 <p className="text-2xl font-bold">${stats.totalRevenue.toFixed(2)}</p>
               </div>
               <CheckCircle className="w-8 h-8 text-green-500" />
@@ -362,6 +332,7 @@ export default function AdminOrders() {
                             {order.tracking_number && (
                               <p className="text-xs text-gray-500">Track: {order.tracking_number}</p>
                             )}
+                            {order.shipping_address?.pickup && <Badge variant="outline" className="mt-1 text-xs">Pickup</Badge>}
                           </div>
                         </td>
                         <td className="p-3">
@@ -377,7 +348,7 @@ export default function AdminOrders() {
                           </div>
                         </td>
                         <td className="p-3">
-                          <p className="font-medium">${order.total_amount?.toFixed(2) || "0.00"}</p>
+                          <p className="font-medium">${Number(order.total_amount || 0).toFixed(2)}</p>
                         </td>
                         <td className="p-3">
                           <Badge className={`${statusConfig.color} border flex items-center gap-1 w-fit`}>
@@ -432,41 +403,19 @@ export default function AdminOrders() {
                 </div>
                 <div className="text-right">
                   <p className="text-2xl font-bold text-pink-600">
-                    ${selectedOrder.total_amount?.toFixed(2) || "0.00"}
+                    ${Number(selectedOrder.total_amount || 0).toFixed(2)}
                   </p>
                   <Badge className="mt-2">{selectedOrder.payment_status}</Badge>
                 </div>
               </div>
 
-              {/* Status Update */}
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-lg">Update Order Status</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex items-center gap-4">
-                    <Select 
-                      value={selectedOrder.status} 
-                      onValueChange={(val) => handleUpdateStatus(selectedOrder.id, val)}
-                      disabled={updatingStatus}
-                    >
-                      <SelectTrigger className="w-64">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="pending">Pending</SelectItem>
-                        <SelectItem value="confirmed">Confirmed</SelectItem>
-                        <SelectItem value="processing">Processing</SelectItem>
-                        <SelectItem value="shipped">Shipped</SelectItem>
-                        <SelectItem value="out_for_delivery">Out for Delivery</SelectItem>
-                        <SelectItem value="delivered">Delivered</SelectItem>
-                        <SelectItem value="cancelled">Cancelled</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    {updatingStatus && <p className="text-sm text-gray-600">Updating...</p>}
-                  </div>
-                </CardContent>
-              </Card>
+              <OrderActions
+                order={selectedOrder}
+                onDone={async () => {
+                  await loadOrders();
+                  setSelectedOrder(await Order.get(selectedOrder.id));
+                }}
+              />
 
               {/* Customer Information */}
               <Card>
@@ -503,7 +452,9 @@ export default function AdminOrders() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  {selectedOrder.shipping_address ? (
+                  {selectedOrder.shipping_address?.pickup ? (
+                    <p className="text-gray-700">Customer picks it up in Sacramento.{selectedOrder.shipping_address.street ? ` Address on file: ${selectedOrder.shipping_address.street}` : ''}</p>
+                  ) : selectedOrder.shipping_address ? (
                     <div className="text-gray-700">
                       <p>{selectedOrder.shipping_address.street}</p>
                       <p>
@@ -563,25 +514,25 @@ export default function AdminOrders() {
                   <div className="space-y-2">
                     <div className="flex justify-between">
                       <span>Subtotal:</span>
-                      <span>${selectedOrder.subtotal?.toFixed(2) || "0.00"}</span>
+                      <span>${Number(selectedOrder.subtotal || 0).toFixed(2)}</span>
                     </div>
                     <div className="flex justify-between">
                       <span>Shipping:</span>
-                      <span>${selectedOrder.shipping_cost?.toFixed(2) || "0.00"}</span>
+                      <span>${Number(selectedOrder.shipping_cost || 0).toFixed(2)}</span>
                     </div>
                     <div className="flex justify-between">
                       <span>Tax:</span>
-                      <span>${selectedOrder.tax_amount?.toFixed(2) || "0.00"}</span>
+                      <span>${Number(selectedOrder.tax_amount || 0).toFixed(2)}</span>
                     </div>
                     {selectedOrder.discount_amount > 0 && (
                       <div className="flex justify-between text-green-600">
                         <span>Discount:</span>
-                        <span>-${selectedOrder.discount_amount.toFixed(2)}</span>
+                        <span>-${Number(selectedOrder.discount_amount).toFixed(2)}</span>
                       </div>
                     )}
                     <div className="flex justify-between font-bold text-lg border-t pt-2 mt-2">
                       <span>Total:</span>
-                      <span>${selectedOrder.total_amount?.toFixed(2) || "0.00"}</span>
+                      <span>${Number(selectedOrder.total_amount || 0).toFixed(2)}</span>
                     </div>
                   </div>
                 </CardContent>
@@ -591,5 +542,157 @@ export default function AdminOrders() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+const PAYMENT_WAYS = ["Zelle", "Cash", "Card in store", "Bank transfer", "Venmo", "Other"];
+const CARRIERS = ["USPS", "UPS", "FedEx", "DHL", "Other"];
+
+// The next steps for one order, in the order the shop works: get paid -> prepare -> send (or hand over) -> delivered
+function OrderActions({ order, onDone }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [payWay, setPayWay] = useState("Zelle");
+  const [carrier, setCarrier] = useState("USPS");
+  const [tracking, setTracking] = useState("");
+  const [pickupDetails, setPickupDetails] = useState("");
+
+  const paid = order.payment_status === "paid";
+  const cancelled = order.status === "cancelled";
+  const pickup = Boolean(order.shipping_address?.pickup);
+  const readyForPickup = (order.tracking_updates || []).some(u => u.status === "ready_for_pickup");
+  const done = order.status === "delivered";
+
+  const run = async (data, message) => {
+    setBusy(true);
+    setError("");
+    try {
+      await Order.update(order.id, data);
+      toast.success(message);
+      setTracking("");
+      await onDone();
+    } catch (err) {
+      setError(err.response?.data?.error || "Couldn't update the order");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const cancel = () => {
+    const reason = window.prompt("Cancel this order? Its items go back into stock. Reason (shown in the order history):", "");
+    if (reason === null) return;
+    run({ status: "cancelled", reason: reason || "Cancelled by Kamistor" }, "Order cancelled — items are back in stock");
+  };
+
+  const step = (n, label, state) => (
+    <li className={`flex items-center gap-2 text-sm ${state === "done" ? "text-green-700" : state === "now" ? "font-semibold text-gray-900" : "text-gray-400"}`}>
+      <span className={`grid h-6 w-6 place-items-center rounded-full text-xs ${state === "done" ? "bg-green-600 text-white" : state === "now" ? "bg-pink-600 text-white" : "bg-gray-200"}`}>{state === "done" ? "✓" : n}</span>
+      {label}
+    </li>
+  );
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-lg">What to do next</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-5">
+        {cancelled ? (
+          <p className="rounded-md bg-red-50 p-3 text-sm text-red-800">This order was cancelled and its items went back into stock.</p>
+        ) : (
+          <ol className="grid gap-2 sm:grid-cols-4">
+            {step(1, "Paid", paid ? "done" : "now")}
+            {step(2, "Preparing", !paid ? "later" : ["processing", "shipped", "out_for_delivery", "delivered"].includes(order.status) || readyForPickup ? "done" : "now")}
+            {step(3, pickup ? "Ready for pickup" : "Sent", !paid ? "later" : (pickup ? readyForPickup : ["shipped", "out_for_delivery", "delivered"].includes(order.status)) ? "done" : order.status === "processing" ? "now" : "later")}
+            {step(4, pickup ? "Picked up" : "Delivered", done ? "done" : (pickup ? readyForPickup : order.status === "shipped" || order.status === "out_for_delivery") ? "now" : "later")}
+          </ol>
+        )}
+
+        {error && <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+
+        {!cancelled && !paid && (
+          <div className="space-y-2 rounded-lg border p-4">
+            <p className="font-medium">Payment received outside the website?</p>
+            <p className="text-sm text-gray-600">Card payments through the checkout are marked paid automatically. Record it here if the customer paid another way.</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Select value={payWay} onValueChange={setPayWay}>
+                <SelectTrigger className="w-48" aria-label="How they paid"><SelectValue /></SelectTrigger>
+                <SelectContent>{PAYMENT_WAYS.map(w => <SelectItem key={w} value={w}>{w}</SelectItem>)}</SelectContent>
+              </Select>
+              <Button disabled={busy} className="bg-green-600 hover:bg-green-700" onClick={() => run({ payment_status: "paid", payment_note: payWay }, "Marked as paid — the customer gets a confirmation email")}>
+                <CheckCircle className="mr-2 h-4 w-4" />Mark as paid
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {!cancelled && paid && !done && (
+          <div className="space-y-4 rounded-lg border p-4">
+            {["pending", "confirmed"].includes(order.status) && !readyForPickup && (
+              <Button variant="outline" disabled={busy} onClick={() => run({ status: "processing" }, "Marked as being prepared")}>
+                <Package className="mr-2 h-4 w-4" />Start preparing
+              </Button>
+            )}
+
+            {!pickup && !["shipped", "out_for_delivery"].includes(order.status) && (
+              <div className="space-y-2">
+                <p className="font-medium">Send it</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Select value={carrier} onValueChange={setCarrier}>
+                    <SelectTrigger className="w-32" aria-label="Carrier"><SelectValue /></SelectTrigger>
+                    <SelectContent>{CARRIERS.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
+                  </Select>
+                  <Input value={tracking} onChange={(e) => setTracking(e.target.value)} placeholder="Tracking number" className="w-64" aria-label="Tracking number" />
+                  <Button disabled={busy || !tracking.trim()} onClick={() => run({ status: "shipped", carrier, carrier_tracking: tracking.trim() }, "Marked as shipped — the customer gets the tracking number by email")}>
+                    <Truck className="mr-2 h-4 w-4" />Mark as shipped
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {pickup && !readyForPickup && (
+              <div className="space-y-2">
+                <p className="font-medium">Ready for pickup</p>
+                <Input value={pickupDetails} onChange={(e) => setPickupDetails(e.target.value)} placeholder="Where and when, e.g. Saturday 10am–2pm at our Sacramento shop" aria-label="Pickup details" />
+                <Button disabled={busy || !pickupDetails.trim()} onClick={() => run({ ready_for_pickup: true, pickup_details: pickupDetails.trim() }, "The customer has been told it's ready")}>
+                  <MapPin className="mr-2 h-4 w-4" />Tell the customer it's ready
+                </Button>
+              </div>
+            )}
+
+            {(order.status === "shipped" || order.status === "out_for_delivery" || (pickup && readyForPickup)) && (
+              <Button disabled={busy} className="bg-green-600 hover:bg-green-700" onClick={() => run({ status: "delivered" }, pickup ? "Marked as picked up" : "Marked as delivered")}>
+                <CheckCircle className="mr-2 h-4 w-4" />{pickup ? "Picked up" : "Delivered"}
+              </Button>
+            )}
+          </div>
+        )}
+
+        {order.carrier && (
+          <p className="text-sm text-gray-700"><Truck className="mr-1 inline h-4 w-4" />{order.carrier} · {order.carrier_tracking}</p>
+        )}
+
+        {!cancelled && !done && (
+          <button type="button" disabled={busy} onClick={cancel} className="text-sm font-medium text-red-700 underline-offset-4 hover:underline disabled:opacity-50">
+            Cancel this order
+          </button>
+        )}
+
+        {(order.tracking_updates || []).length > 0 && (
+          <div>
+            <p className="mb-2 text-sm font-medium">History</p>
+            <ol className="space-y-1.5 border-l-2 border-gray-200 pl-4 text-sm">
+              {[...order.tracking_updates].reverse().map((u, i) => (
+                <li key={i}>
+                  <span className="font-medium capitalize">{String(u.status).replace(/_/g, " ")}</span>
+                  {u.message && <span className="text-gray-600"> — {u.message}</span>}
+                  <span className="block text-xs text-gray-500">{new Date(u.date).toLocaleString()}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }

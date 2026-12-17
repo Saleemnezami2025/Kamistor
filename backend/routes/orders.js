@@ -334,6 +334,10 @@ router.put('/:id', admin, async (req, res) => {
     const markingPaid = payment_status === 'paid' && order.payment_status !== 'paid';
     if (markingPaid) note('paid', paymentNote || 'Payment recorded by Kamistor');
 
+    // Keep every step in the order history the customer and the owner see
+    const STEP_NOTES = { processing: 'Being prepared', out_for_delivery: 'Out for delivery', delivered: isPickup ? 'Picked up' : 'Delivered' };
+    if (status && status !== order.status && STEP_NOTES[status]) note(status, STEP_NOTES[status]);
+
     if (status === 'cancelled' && order.status !== 'cancelled') {
       // Puts the items back on the shelf (exactly once, atomically)
       await cancelOrderAndRestock(order.id);

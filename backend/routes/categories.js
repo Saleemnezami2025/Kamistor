@@ -111,6 +111,11 @@ router.post('/', admin, uploadImages.single('image'), async (req, res) => {
     if (!c.name || !c.slug) {
       return res.status(400).json({ error: 'Name and slug are required' });
     }
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(c.slug)) {
+      return res.status(400).json({ error: 'The web address can use lowercase letters, numbers and dashes only' });
+    }
+    const [[taken]] = await pool.query('SELECT id FROM categories WHERE slug = ?', [c.slug]);
+    if (taken) return res.status(400).json({ error: 'Another category already uses that web address' });
 
     await pool.query(
       `INSERT INTO categories (id, name, slug, description, image, parent_category, category_type, sort_order, is_active, parent_id, created_by)
@@ -130,15 +135,35 @@ router.post('/', admin, uploadImages.single('image'), async (req, res) => {
 router.put('/:id', admin, uploadImages.single('image'), async (req, res) => {
   try {
     const c = readCategoryBody(req);
+    if (!c.name || !c.slug) {
+      return res.status(400).json({ error: 'Name and slug are required' });
+    }
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(c.slug)) {
+      return res.status(400).json({ error: 'The web address can use lowercase letters, numbers and dashes only' });
+    }
+    const [[current]] = await pool.query('SELECT id, slug, parent_category FROM categories WHERE id = ?', [req.params.id]);
+    if (!current) return res.status(404).json({ error: 'Category not found' });
+    const [[taken]] = await pool.query('SELECT id FROM categories WHERE slug = ? AND id <> ?', [c.slug, req.params.id]);
+    if (taken) return res.status(400).json({ error: 'Another category already uses that web address' });
 
-    // COALESCE keeps the stored image when the form doesn't send one
-    await pool.query(
-      `UPDATE categories SET name = ?, slug = ?, description = ?, image = COALESCE(?, image),
-         parent_category = ?, category_type = ?, sort_order = ?, is_active = ?, parent_id = ?, updated_date = NOW()
-       WHERE id = ?`,
-      [c.name, c.slug, c.description, c.image || null, c.parent_category, c.category_type,
-        c.sort_order, c.is_active, c.parent_id, req.params.id]
-    );
+    await pool.transaction(async (tx) => {
+      // COALESCE keeps the stored image when the form doesn't send one
+      await tx.query(
+        `UPDATE categories SET name = ?, slug = ?, description = ?, image = COALESCE(?, image),
+           parent_category = ?, category_type = ?, sort_order = ?, is_active = ?, parent_id = ?, updated_date = NOW()
+         WHERE id = ?`,
+        [c.name, c.slug, c.description, c.image || null, c.parent_category, c.category_type,
+          c.sort_order, c.is_active, c.parent_id, req.params.id]
+      );
+      // A new web address: move the products filed under the old one, and fix homepage links to it
+      if (current.slug !== c.slug) {
+        await tx.query('UPDATE products SET subcategory = ? WHERE subcategory = ?', [c.slug, current.slug]);
+        if (current.parent_category) {
+          await tx.query('UPDATE home_tiles SET link = ? WHERE link = ?',
+            [`/${c.parent_category || current.parent_category}/${c.slug}`, `/${current.parent_category}/${current.slug}`]);
+        }
+      }
+    });
 
     res.json({ message: 'Category updated' });
   } catch (error) {

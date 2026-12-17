@@ -50,6 +50,13 @@ router.post('/', auth, async (req, res) => {
       fit_feedback, size_purchased
     } = req.body;
 
+    const stars = Number(rating);
+    if (!product_id) return res.status(400).json({ error: 'Choose the product you are reviewing' });
+    if (!Number.isInteger(stars) || stars < 1 || stars > 5) return res.status(400).json({ error: 'Choose a rating from 1 to 5 stars' });
+    if (!String(content || '').trim()) return res.status(400).json({ error: 'Please write a few words about the product' });
+    const [found] = await pool.query('SELECT id FROM products WHERE id = ?', [product_id]);
+    if (!found.length) return res.status(404).json({ error: 'Product not found' });
+
     const [users] = await pool.query('SELECT full_name FROM users WHERE id = ?', [req.user.id]);
     const userName = users[0]?.full_name || req.user.email.split('@')[0];
 
@@ -57,7 +64,7 @@ router.post('/', auth, async (req, res) => {
     let verified = false;
     if (order_id) {
       const [orders] = await pool.query(
-        'SELECT items FROM orders WHERE id = ? AND customer_email = ?',
+        "SELECT items FROM orders WHERE id = ? AND LOWER(customer_email) = LOWER(?) AND payment_status = 'paid' AND status <> 'cancelled'",
         [order_id, req.user.email]
       );
       verified = orders.length > 0 && parseJson(orders[0].items, []).some(i => i.product_id === product_id);
@@ -85,6 +92,9 @@ router.post('/', auth, async (req, res) => {
 router.put('/:id', admin, async (req, res) => {
   try {
     const { status, admin_notes, helpful_count } = req.body;
+    if (status && !['pending', 'approved', 'rejected'].includes(status)) {
+      return res.status(400).json({ error: 'Unknown review status' });
+    }
 
     let query = 'UPDATE reviews SET updated_date = NOW()';
     const params = [];

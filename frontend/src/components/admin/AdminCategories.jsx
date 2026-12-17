@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Category } from '@/api/entities';
+import { Category, Product } from '@/api/entities';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -29,8 +29,14 @@ export default function AdminCategories() {
     is_active: true,
   });
 
+  const [productCounts, setProductCounts] = useState({});
   useEffect(() => {
     loadCategories();
+    Product.list().then(list => {
+      const counts = {};
+      list.forEach(p => { if (p.subcategory) counts[p.subcategory] = (counts[p.subcategory] || 0) + 1; });
+      setProductCounts(counts);
+    }).catch(() => {});
   }, []);
 
   const loadCategories = async () => {
@@ -46,15 +52,18 @@ export default function AdminCategories() {
     }
   };
 
-  const generateSlug = (name) => {
-    return name.toLowerCase().replace(/ /g, '-').replace(/[^\w-]+/g, '');
-  };
+  // "Party & Wedding" -> "party-wedding"
+  const generateSlug = (name) => name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
     const newFormState = { ...formState, [name]: value };
-    if (name === 'name') {
+    // New categories get a web address from the name; an existing one keeps its address unless you change it
+    if (name === 'name' && !editingCategory) {
       newFormState.slug = generateSlug(value);
+    }
+    if (name === 'slug') {
+      newFormState.slug = value.toLowerCase().replace(/[^a-z0-9-]/g, '-');
     }
     setFormState(newFormState);
   };
@@ -108,7 +117,7 @@ export default function AdminCategories() {
       loadCategories();
       resetForm();
     } catch (error) {
-      toast.error(`Error: ${error.message}`);
+      toast.error(error.response?.data?.error || "Couldn't save the category");
     }
   };
 
@@ -127,13 +136,17 @@ export default function AdminCategories() {
   };
 
   const handleDelete = async (id) => {
-    if (window.confirm('Are you sure you want to delete this category?')) {
+    const cat = categories.find(c => c.id === id);
+    const used = cat ? productCounts[cat.slug] || 0 : 0;
+    if (window.confirm(used
+      ? `Delete "${cat.name}"? ${used} ${used === 1 ? 'product is' : 'products are'} filed under it — they stay in the shop under ${cat.parent_category || 'their main category'}, but this page goes away.`
+      : 'Delete this category?')) {
       try {
         await Category.delete(id);
         toast.success('Category deleted.');
         loadCategories();
       } catch (error) {
-        toast.error(`Failed to delete category: ${error.message}`);
+        toast.error(error.response?.data?.error || "Couldn't delete the category");
       }
     }
   };
@@ -162,8 +175,12 @@ export default function AdminCategories() {
                 <Input name="name" value={formState.name} onChange={handleInputChange} placeholder="e.g., Dresses" required />
               </div>
               <div className="space-y-2">
-                <label>URL Slug (auto-generated)</label>
-                <Input name="slug" value={formState.slug} onChange={handleInputChange} placeholder="e.g., dresses" required />
+                <label>Web address</label>
+                <Input name="slug" value={formState.slug} onChange={handleInputChange} placeholder="e.g., dresses" required pattern="[a-z0-9]+(-[a-z0-9]+)*" title="Lowercase letters, numbers and dashes" />
+                <p className="text-xs text-gray-500">
+                  {formState.parent_category ? `kamistor.com/${formState.parent_category}/${formState.slug || '…'}` : `kamistor.com/${formState.slug || '…'}`}
+                  {editingCategory && editingCategory.slug !== formState.slug && ' — products in this category move to the new address automatically.'}
+                </p>
               </div>
 
               <div className="space-y-2">
@@ -182,7 +199,7 @@ export default function AdminCategories() {
                     ))}
                   </SelectContent>
                 </Select>
-                <p className="text-xs text-gray-500">Select "None" to feature this on the homepage category section.</p>
+                <p className="text-xs text-gray-500">Women, Men or Kids for a type of clothing (e.g. Suits). The homepage circles are set in Admin → Homepage.</p>
               </div>
 
               <div className="space-y-2">
@@ -267,7 +284,7 @@ export default function AdminCategories() {
                       )}
                       {category.name}
                     </TableCell>
-                    <TableCell>/{category.slug}</TableCell>
+                    <TableCell>/{category.parent_category ? `${category.parent_category}/` : ''}{category.slug}<span className="ml-2 text-xs text-gray-500">{productCounts[category.slug] || 0} products</span></TableCell>
                     <TableCell>
                       <Badge variant={category.is_active ? 'default' : 'secondary'}>
                         {category.is_active ? 'Active' : 'Inactive'}

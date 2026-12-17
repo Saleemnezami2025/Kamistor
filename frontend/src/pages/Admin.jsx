@@ -22,6 +22,7 @@ import AdminSellers from '../components/admin/AdminSellers';
 import AdminPayouts from '../components/admin/AdminPayouts';
 import AdminHomeTiles from '../components/admin/AdminHomeTiles';
 import AdminVisitors from '../components/admin/AdminVisitors';
+import AdminMessages from '../components/admin/AdminMessages';
 import { Loader2, ShieldAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
@@ -66,7 +67,8 @@ export default function Admin() {
 
   const renderContent = () => {
     switch (activeTab) {
-      case 'dashboard': return <AdminDashboard />;
+      case 'dashboard': return <AdminDashboard onOpen={setActiveTab} />;
+      case 'messages': return <AdminMessages />;
       case 'products': return <AdminProducts />;
       case 'categories': return <AdminCategories />;
       case 'homepage': return <AdminHomeTiles />;
@@ -84,7 +86,7 @@ export default function Admin() {
                   case 'reviews': return <AdminReviews />;
                   case 'settings': return <AdminSettings />;
       case 'referrals': return <AdminReferrals />;
-      default: return <AdminDashboard />;
+      default: return <AdminDashboard onOpen={setActiveTab} />;
     }
   };
 

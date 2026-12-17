@@ -65,7 +65,7 @@ export default function AdminSellers() {
                 {list.map(v => (
                   <tr key={v.id} className="border-b last:border-0 hover:bg-gray-50">
                     <td className="p-3">
-                      <p className="font-medium text-gray-900">{v.store_name} {!v.is_active && <Badge variant="outline" className="ml-1 text-xs">Off</Badge>}</p>
+                      <div className="font-medium text-gray-900">{v.store_name} {!v.is_active && <Badge variant="outline" className="ml-1 text-xs">Off</Badge>}</div>
                       <p className="text-xs text-gray-500">{v.full_name} · {v.commission_rate}% commission</p>
                     </td>
                     <td className="p-3">{v.live_products} live{v.pending_products > 0 && <span className="text-amber-700"> · {v.pending_products} to review</span>}</td>

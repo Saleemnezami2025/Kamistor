@@ -108,6 +108,7 @@ export const auth = {
     const response = await api.get('/auth/users');
     return response.data;
   },
+  updateUser: async (id, data) => (await api.put(`/auth/users/${id}`, data)).data,
   logout: () => {
     localStorage.removeItem('token');
     window.location.href = '/';
@@ -506,6 +507,9 @@ export const messages = {
   reportListing: async (data) => (await api.post('/messages/report-listing', data)).data,
   stockAlert: async (productId, size, email) => (await api.post('/messages/stock-alert', { product_id: productId, size, email })).data,
   listingReports: async () => (await api.get('/messages/listing-reports')).data,
+  inbox: async () => (await api.get('/messages/contact')).data,
+  markRead: async (id, isRead = true) => (await api.put(`/messages/contact/${id}`, { is_read: isRead })).data,
+  removeMessage: async (id) => (await api.delete(`/messages/contact/${id}`)).data,
   resolveReport: async (id, note) => (await api.put(`/messages/listing-reports/${id}/resolve`, { note })).data
 };
 
@@ -519,6 +523,12 @@ export const styleProfiles = {
     const response = await api.put('/style-profiles/mine', data);
     return response.data;
   }
+};
+
+// Admin overview: what needs attention, and which outside services are switched on
+export const adminOverview = {
+  attention: async () => (await api.get('/admin/attention')).data,
+  setupStatus: async () => (await api.get('/admin/setup-status')).data
 };
 
 // Visitors & AI (Admin)

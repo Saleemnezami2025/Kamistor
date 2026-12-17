@@ -7,6 +7,8 @@ const path = require('path');
 const crypto = require('crypto');
 // Admin and marketplace sellers can import a product draft from their own website
 const admin = require('../middleware/roles')('admin', 'vendor');
+const pool = require('../config/db');
+const { classify, extractDetails } = require('../utils/importClassify');
 
 // Admin tool: read a product page on another website (a supplier or brand you resell) and return
 // its details as an editable draft. Nothing is saved as a product until the admin saves the form.
@@ -126,14 +128,6 @@ const colorHex = (name) => {
   return hit || '#D9D9D9';
 };
 
-const guessCategory = (text) => {
-  const t = String(text).toLowerCase();
-  if (/\b(kid|kids|girl|girls|boy|boys|child|children|baby|toddler|junior)\b/.test(t)) return 'kids';
-  if (/\b(women|womens|women's|woman|ladies|lady|female)\b/.test(t)) return 'women';
-  if (/\b(men|mens|men's|man|gents|male)\b/.test(t)) return 'men';
-  return 'women';
-};
-
 const uniq = (arr) => [...new Set(arr.map(v => String(v).trim()).filter(Boolean))];
 
 // ---------- Extractors ----------
@@ -160,7 +154,15 @@ const fromShopify = async (pageUrl) => {
       sizes: optionValues(/size/i),
       colors: optionValues(/colou?r|shade/i),
       images: (p.images || []).map(i => i.src),
-      category_hint: [p.title, p.product_type, p.tags, pageUrl].join(' ')
+      fabric_options: optionValues(/fabric|material/i),
+      hints: {
+        title: p.title,
+        type: p.product_type,
+        tags: [].concat(p.tags || []).join(' ') + ' ' + optionValues(/size/i).join(' '),
+        vendor: p.vendor,
+        url: pageUrl
+      },
+      raw_description: p.body_html
     };
   } catch (e) {
     return null;
@@ -183,6 +185,8 @@ const fromJsonLd = (html) => {
   const isType = (n, t) => [].concat(n['@type'] || []).some(x => String(x).toLowerCase() === t);
   const product = nodes.find(n => isType(n, 'product') || isType(n, 'productgroup'));
   if (!product) return null;
+  const crumbs = nodes.filter(n => isType(n, 'breadcrumblist'))
+    .flatMap(n => [].concat(n.itemListElement || []).map(i => i.name || i.item?.name)).filter(Boolean).join(' ');
 
   const variants = [].concat(product.hasVariant || []);
   const images = uniq([].concat(product.image || [], ...variants.map(v => v.image || []))
@@ -199,7 +203,13 @@ const fromJsonLd = (html) => {
     sizes: uniq([].concat(product.size || [], ...variants.map(v => v.size || []))),
     colors: uniq([].concat(product.color || [], ...variants.map(v => v.color || []))),
     images,
-    category_hint: [product.name, product.category, product.audience?.suggestedGender].join(' ')
+    fabric_options: uniq([].concat(product.material || [])),
+    hints: {
+      title: product.name,
+      type: [product.category, product.audience?.suggestedGender, product.brand?.name].filter(Boolean).join(' '),
+      breadcrumbs: crumbs,
+      tags: uniq([].concat(product.size || [], ...variants.map(v => v.size || []))).join(' ')
+    }
   };
 };
 
@@ -217,30 +227,55 @@ const fromMeta = (html) => {
     sizes: [],
     colors: [],
     images: allMetaContent(html, 'og:image'),
-    category_hint: name
+    is_product: /^product/i.test(metaContent(html, 'og:type')) || Boolean(price),
+    hints: { title: name }
   };
 };
 
-// Copy remote images into our own uploads so the product never depends on the other site
+// Copy remote images into our own uploads so the product never depends on the other site.
+// We ask for JPEG/PNG/WebP only: many image servers send AVIF to anyone who accepts it.
+const IMAGE_ACCEPT = 'image/webp,image/jpeg,image/png;q=0.9,image/gif;q=0.5';
+const sizedUrl = (abs) => {
+  const u = new URL(abs);
+  // Shopify's image server makes a 1600px copy on request: sharp enough for zoom, a fraction of the size
+  if (/(^|\.)shopify\.com$|\/cdn\/shop\//.test(u.hostname + u.pathname) && !u.searchParams.has('width')) u.searchParams.set('width', '1600');
+  return u.toString();
+};
+const copyOne = async (raw, pageUrl, base) => {
+  const abs = new URL(String(raw).replace(/^\/\//, 'https://'), pageUrl).toString();
+  for (const candidate of [sizedUrl(abs), abs]) {
+    try {
+      let { res, buffer } = await safeFetch(candidate, { accept: IMAGE_ACCEPT, maxBytes: MAX_IMAGE_BYTES });
+      let type = (res.headers.get('content-type') || '').split(';')[0].trim();
+      if (res.ok && !IMAGE_TYPES[type]) {
+        // Still AVIF or similar: ask once more for a plain JPEG
+        ({ res, buffer } = await safeFetch(candidate, { accept: 'image/jpeg,image/png', maxBytes: MAX_IMAGE_BYTES }));
+        type = (res.headers.get('content-type') || '').split(';')[0].trim();
+      }
+      const ext = IMAGE_TYPES[type];
+      if (!res.ok || !ext || buffer.length < 1500) continue; // skips SVG, icons and tracking pixels
+      const filename = `import-${Date.now()}-${crypto.randomBytes(4).toString('hex')}${ext}`;
+      fs.writeFileSync(path.join(UPLOAD_DIR, filename), buffer);
+      return `${base}/uploads/${filename}`;
+    } catch (e) {
+      // try the next address; one bad image shouldn't stop the import
+    }
+  }
+  return null;
+};
 const copyImages = async (urls, pageUrl, req) => {
   if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR, { recursive: true });
   const base = `${req.protocol}://${req.get('host')}`;
-  const saved = [];
-  for (const raw of urls.slice(0, MAX_IMAGES)) {
-    try {
-      const abs = new URL(raw, pageUrl).toString();
-      const { res, buffer } = await safeFetch(abs, { accept: 'image/avif,image/webp,image/*', maxBytes: MAX_IMAGE_BYTES });
-      const type = (res.headers.get('content-type') || '').split(';')[0].trim();
-      const ext = IMAGE_TYPES[type];
-      if (!res.ok || !ext) continue; // skips SVG and anything that isn't a normal image
-      const filename = `import-${Date.now()}-${crypto.randomBytes(4).toString('hex')}${ext}`;
-      fs.writeFileSync(path.join(UPLOAD_DIR, filename), buffer);
-      saved.push(`${base}/uploads/${filename}`);
-    } catch (e) {
-      // one bad image shouldn't stop the import
+  const list = urls.slice(0, MAX_IMAGES);
+  const saved = new Array(list.length).fill(null);
+  let next = 0;
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    while (next < list.length) {
+      const i = next++;
+      saved[i] = await copyOne(list[i], pageUrl, base);
     }
-  }
-  return saved;
+  }));
+  return saved.filter(Boolean);
 };
 
 router.post('/product', admin, async (req, res) => {
@@ -268,12 +303,23 @@ router.post('/product', admin, async (req, res) => {
     if (!shopify && new URL(finalUrl).pathname.replace(/\/+$/, '') === '' && new URL(sourceUrl).pathname.replace(/\/+$/, '') !== '') {
       return res.status(422).json({ error: 'That link now opens the shop\'s home page — the product may have been removed. Check the link and try again.' });
     }
+    // Sold-out or removed products often redirect to a search or category page
+    const landed = new URL(finalUrl);
+    if (!shopify && finalUrl !== sourceUrl && (/\/search\b/.test(landed.pathname) || landed.searchParams.has('cgid') || landed.searchParams.has('q'))) {
+      return res.status(422).json({ error: "That link now opens the shop's search page — the product is probably sold out or removed. Open a product that is still for sale and paste its link." });
+    }
     if (!shopify && finalUrl !== sourceUrl) shopify = await fromShopify(finalUrl);
     const ld = html ? fromJsonLd(html) : null;
     const meta = html ? fromMeta(html) : null;
-    const data = shopify || ld || meta;
+    const data = shopify || ld || (meta?.is_product ? meta : null);
+    if (!data && meta && new URL(finalUrl).pathname.replace(/\/+$/, '') === '') {
+      return res.status(422).json({ error: "That's the shop's home page. Open one product on that website and paste that product's link." });
+    }
     if (!data || !data.name) {
-      return res.status(422).json({ error: "We couldn't find product details on that page. Try the product's own page, or add it manually." });
+      const jsShell = html && !/<h1[\s>]/i.test(html) && /<script/i.test(html);
+      return res.status(422).json({ error: jsShell
+        ? "This shop builds its product pages inside the browser, so the details can't be read from the link. Add this product with Add Product instead."
+        : "We couldn't find product details on that page. Make sure it is one product's own page (not a collection), or add it with Add Product." });
     }
 
     // Shopify JSON has no currency, so take it from the page (structured data, meta tags or Shopify's own script)
@@ -292,7 +338,8 @@ router.post('/product', admin, async (req, res) => {
     }
     if (!price) warnings.push('Set a price before saving.');
 
-    const imageUrls = uniq([...(data.images || []), ...((data.images || []).length ? [] : meta?.images || [])]);
+    // Product photos first; the page's share images fill in when the store lists only one or two
+    const imageUrls = uniq([...(data.images || []), ...((data.images || []).length < 3 ? meta?.images || [] : [])]);
     const images = await copyImages(imageUrls, finalUrl, req);
     if (images.length === 0) warnings.push('No photos could be copied — upload them yourself.');
     warnings.push('Set the stock (items available) before saving.');
@@ -303,17 +350,43 @@ router.post('/product', admin, async (req, res) => {
 
     const onSale = Boolean(data.compare_at_price && price && data.compare_at_price > price && (!currency || currency === 'USD'));
 
+    const description = data.description || ld?.description || meta?.description || '';
+    const [cats] = await pool.query('SELECT slug, name, parent_category, is_active FROM categories');
+    const place = classify({ ...(ld?.hints || {}), ...(data.hints || {}), breadcrumbs: ld?.hints?.breadcrumbs || '', description }, cats);
+    if (!place.confident) warnings.push(`Check the category: we guessed ${place.category}${place.subcategory_name ? ` → ${place.subcategory_name}` : ''}.`);
+
+    const details = extractDetails(htmlToText(data.raw_description || '') + '\n' + description, {
+      fabricOptions: data.fabric_options || ld?.fabric_options || [],
+      title: data.name, tags: data.hints?.tags || '', type: data.hints?.type || ''
+    });
+    if (!details.fiber_content) warnings.push('Add the fabric (fiber content) — US law requires it on every clothing listing.');
+    else if (!/%/.test(details.fiber_content)) warnings.push(`Fabric read as “${details.fiber_content}”. Add the fiber percentages if you know them (e.g. 100% cotton).`);
+    if (!details.care_instructions) warnings.push('Add care instructions (e.g. hand wash cold).');
+
+    // Clothing from shops outside the US is "Imported"
+    const host = new URL(finalUrl).hostname;
+    const abroad = /\.(pk|in|bd|ae|af|lk|np|uk|co\.uk)$/.test(host) || ['PKR', 'INR', 'BDT', 'AED', 'AFN', 'GBP', 'LKR'].includes(currency);
+    if (abroad) warnings.push('“Where it was made” set to Imported because the shop is outside the US — change it if that is wrong.');
+
     res.json({
       source: data.source,
       source_url: finalUrl,
       source_price: data.price,
       source_currency: currency,
       name: data.name,
-      description: data.description || ld?.description || meta?.description || '',
+      description,
       price,
       sale: onSale,
       original_price: onSale ? data.compare_at_price : null,
-      category: guessCategory(data.category_hint),
+      category: place.category,
+      subcategory: place.subcategory,
+      subcategory_name: place.subcategory_name,
+      category_reason: place.reason,
+      fiber_content: details.fiber_content,
+      care_instructions: details.care_instructions,
+      model_size: details.model_size,
+      model_height: details.model_height,
+      origin: abroad ? 'imported' : '',
       sizes,
       colors,
       images,
