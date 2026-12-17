@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { CATEGORIES, categoryUrl } from "@/utils/urls";
+import { categoryUrl } from "@/utils/urls";
+import { useSections, sectionName } from "@/lib/sections";
 import { Product } from "@/api/entities";
 import { Category } from "@/api/entities";
 import ProductCard from "../components/ProductCard";
@@ -35,13 +36,14 @@ export default function Shop() {
   const [subcats, setSubcats] = useState([]);
 
   useEffect(() => {
-    if (!phone) return;
     Category.list("sort_order").then(list => setSubcats((list || []).filter(c => c.is_active !== false && c.parent_category))).catch(() => {});
-  }, [phone]);
+  }, []);
 
   const routeParams = useParams();
   const navigate = useNavigate();
-  const unknownPage = routeParams.category && !CATEGORIES.includes(routeParams.category.toLowerCase());
+  // Sections come from Admin -> Categories (Women, Men, Kids, and any added later)
+  const { sections, loaded: sectionsLoaded } = useSections();
+  const unknownPage = Boolean(routeParams.category) && sectionsLoaded && !sections.some(sec => sec.slug === routeParams.category.toLowerCase());
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -107,6 +109,17 @@ export default function Shop() {
     setFilteredProducts(result);
   }, [products, category, subcategory, sort, searchTerm, sizeFilter]);
 
+  // Category tabs on a section page: All women · Suits · Party & Wedding … (types with products, plus the open one)
+  const sectionTabs = category !== "all" && !searchTerm
+    ? [
+        { key: "", label: `All ${sectionName(sections, category)}`, to: categoryUrl(category), count: products.filter(p => p.category === category).length },
+        ...subcats
+          .filter(c => c.parent_category === category)
+          .map(c => ({ key: c.slug, label: c.name, to: categoryUrl(category, c.slug), count: products.filter(p => p.category === category && p.subcategory === c.slug).length }))
+          .filter(t => t.count > 0 || t.key === subcategory)
+      ]
+    : [];
+
   // Sizes offered in the products currently shown (before the size filter)
   const sizeOptions = [...new Set(products
     .filter(p => (category === "all" || p.category === category) && (!subcategory || p.subcategory === subcategory))
@@ -149,7 +162,9 @@ export default function Shop() {
     kids: { title: "Kids' clothing", blurb: "Comfortable clothes for school days, Eid and family occasions." },
     all: { title: "All clothing", blurb: "Everything from Kamistor, Sacramento — women, men and kids." }
   };
-  const copy = CATEGORY_COPY[category] || CATEGORY_COPY.all;
+  const openSection = sections.find(sec => sec.slug === category);
+  const copy = CATEGORY_COPY[category]
+    || (openSection ? { title: openSection.name, blurb: openSection.description || `${openSection.name} from Kamistor, shipped from Sacramento, California.` } : CATEGORY_COPY.all);
   // Keyword-researched copy for this collection (title, intro, questions)
   const page = (subcategory && CATEGORY_PAGES[`${category}/${subcategory}`]) || (!subcategory && CATEGORY_PAGES[category]) || null;
   const pageFaqs = (page?.faqs || []).map(([question, answer]) => ({ question, answer }));
@@ -212,6 +227,8 @@ export default function Shop() {
           category={category}
           subcategory={subcategory}
           subcats={subcats}
+          sections={sections}
+          sectionTabs={sectionTabs}
           sizeOptions={sizeOptions}
           sizeFilter={sizeFilter}
           setSizeFilter={setSizeFilter}
@@ -228,6 +245,24 @@ export default function Shop() {
         <p className="eyebrow">Shop</p>
         <h1 className="mt-3 font-display text-5xl md:text-6xl">{displayTitle}</h1>
         {!searchTerm && <p className="mt-3 max-w-3xl text-ink-soft">{page?.intro || copy.blurb}</p>}
+        {sectionTabs.length > 1 && (
+          <nav aria-label={`${category} categories`} className="mt-8 flex flex-wrap gap-2">
+            {sectionTabs.map(t => {
+              const on = (subcategory || "") === t.key;
+              return (
+                <Link
+                  key={t.key || "all"}
+                  to={t.to}
+                  aria-current={on ? "page" : undefined}
+                  className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium capitalize transition-colors ${on ? "border-rose-600 bg-rose-600 text-white" : "border-rose-200 bg-white text-ink hover:border-rose-400"}`}
+                >
+                  {t.label}
+                  <span className={`text-xs tabular-nums ${on ? "text-white/80" : "text-ink-muted"}`}>{t.count}</span>
+                </Link>
+              );
+            })}
+          </nav>
+        )}
       </header>
 
       </>}
@@ -348,7 +383,7 @@ const SORTS = [
 ];
 
 // Phones: app-style collection screen
-function PhoneShop({ title, intro, loading, products, category, subcategory, subcats, sizeOptions, sizeFilter, setSizeFilter, sort, setSort, sheet, setSheet, onOutfit, searchTerm }) {
+function PhoneShop({ title, intro, loading, products, category, subcategory, subcats, sections = [], sectionTabs = [], sizeOptions, sizeFilter, setSizeFilter, sort, setSort, sheet, setSheet, onOutfit, searchTerm }) {
   const activeFilters = (category !== "all" ? 1 : 0) + (subcategory ? 1 : 0) + (sizeFilter ? 1 : 0);
   const sortLabel = SORTS.find(x => x.value === sort)?.label || "Newest";
   const chip = (on) => `h-9 min-w-[48px] shrink-0 rounded-full border px-3.5 text-[13px] font-semibold transition-colors ${on ? "border-rose-600 bg-rose-600 text-white" : "border-rose-200 bg-white text-ink"}`;
@@ -367,6 +402,18 @@ function PhoneShop({ title, intro, loading, products, category, subcategory, sub
           Sort: {sortLabel.replace("Price: ", "")} <ChevronDown className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
+
+      {/* Category tabs: All women · Suits · … */}
+      {sectionTabs.length > 1 && (
+        <nav aria-label={`${category} categories`} className="flex gap-2 overflow-x-auto border-b border-rose-100 px-4 py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {sectionTabs.map(t => (
+            <Link key={t.key || "all"} to={t.to} aria-current={(subcategory || "") === t.key ? "page" : undefined}
+              className={`${chip((subcategory || "") === t.key)} inline-flex items-center gap-1.5 capitalize`}>
+              {t.label} <span className="text-[11px] font-medium opacity-70">{t.count}</span>
+            </Link>
+          ))}
+        </nav>
+      )}
 
       {/* Size chips */}
       {sizeOptions.length > 0 && (
@@ -407,8 +454,8 @@ function PhoneShop({ title, intro, loading, products, category, subcategory, sub
         <p className="mb-2 mt-2 text-xs font-bold uppercase tracking-[0.18em] text-ink-muted">Category</p>
         <div className="flex flex-wrap gap-2">
           <Link to="/shop" onClick={() => setSheet(null)} className={`${chip(category === "all")} inline-flex items-center`}>All</Link>
-          {CATEGORIES.map(c => (
-            <Link key={c} to={categoryUrl(c)} onClick={() => setSheet(null)} className={`${chip(category === c && !subcategory)} inline-flex items-center capitalize`}>{c}</Link>
+          {sections.map(sec => (
+            <Link key={sec.slug} to={categoryUrl(sec.slug)} onClick={() => setSheet(null)} className={`${chip(category === sec.slug && !subcategory)} inline-flex items-center`}>{sec.name}</Link>
           ))}
         </div>
         {category !== "all" && subcats.some(c => c.parent_category === category) && (

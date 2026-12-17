@@ -134,6 +134,20 @@ const missingLegalFacts = (f) => (!f.fiber_content || !f.origin)
   ? 'Add the fabric (fiber content, e.g. "100% cotton") and where it was made (Made in USA or Imported) — US law requires both on clothing listings'
   : null;
 
+
+// The section (Women, Men, Kids or one added in Admin -> Categories) must exist, and the type,
+// if given, must belong to that section. Returns a message when something is wrong.
+const { isSection } = require('../utils/sections');
+async function checkPlacement(f) {
+  if (!(await isSection(f.category))) return "Choose a category that exists (Admin → Categories)";
+  if (f.subcategory) {
+    const [[type]] = await pool.query('SELECT parent_category FROM categories WHERE slug = ?', [f.subcategory]);
+    if (!type) return 'That type of clothing no longer exists — choose another';
+    if (type.parent_category !== f.category) return 'That type of clothing belongs to another section';
+  }
+  return null;
+}
+
 // Get all products (shoppers). Admin: ?scope=all includes products waiting for review.
 router.get('/', async (req, res) => {
   try {
@@ -241,9 +255,11 @@ router.post('/', requireRole('admin', 'vendor'), uploadImages.array('images', 10
       approval = vendor.auto_approve ? 'approved' : 'pending';
       f.featured = false; // only Kamistor chooses featured products
     }
-    if (!f.name || !(Number(f.price) > 0) || !['women', 'men', 'kids'].includes(f.category)) {
-      return res.status(400).json({ error: 'Name, price and category (women, men or kids) are required' });
+    if (!f.name || !(Number(f.price) > 0) || !f.category) {
+      return res.status(400).json({ error: 'Name, price and category are required' });
     }
+    const placement = await checkPlacement(f);
+    if (placement) return res.status(400).json({ error: placement });
     const legal = missingLegalFacts(f);
     if (legal) return res.status(400).json({ error: legal });
 
@@ -296,6 +312,8 @@ router.put('/:id', requireRole('admin', 'vendor'), uploadImages.array('images', 
       if (!vendor.auto_approve && (contentChanged || approval === 'rejected')) approval = 'pending';
     }
 
+    const placement = await checkPlacement(f);
+    if (placement) return res.status(400).json({ error: placement });
     const legal = missingLegalFacts(f);
     if (legal) return res.status(400).json({ error: legal });
 

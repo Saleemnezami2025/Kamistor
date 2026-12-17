@@ -115,7 +115,10 @@ function _getCurrentPage(url) {
     if (['privacy', 'terms', 'accessibility'].includes(first)) return 'Legal';
 
     const pageName = Object.keys(PAGES).find(page => page.toLowerCase() === urlLastPart.toLowerCase());
-    return pageName || Object.keys(PAGES)[0];
+    if (pageName) return pageName;
+    // Not a page: a shop section added in Admin -> Categories (/accessories, /accessories/belts)
+    if (first && !Object.keys(PAGES).some(page => page.toLowerCase() === first)) return 'Shop';
+    return Object.keys(PAGES)[0];
 }
 
 // Create a wrapper component that uses useLocation inside the Router context

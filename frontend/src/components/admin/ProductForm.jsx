@@ -95,17 +95,6 @@ export default function ProductForm({ product, initialData, onSave, onCancel, se
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
-  // One main category per product (it decides where the product is listed)
-  const handleCategoryPick = (category) => {
-    setFormData(prev => ({
-      ...prev,
-      category,
-      categories: [category],
-      // A type from another section (e.g. "Boys" under Women) doesn't apply any more
-      subcategory: categories.some(c => c.slug === prev.subcategory && c.parent_category === category) ? prev.subcategory : ""
-    }));
-  };
-
   const handleAddSize = (size) => {
     if (size && !formData.sizes.includes(size)) {
       setFormData(prev => ({
@@ -369,39 +358,54 @@ export default function ProductForm({ product, initialData, onSave, onCancel, se
           <CardTitle>Where it is listed</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Main category">
-            {["women", "men", "kids"].map(cat => (
-              <button
-                key={cat}
-                type="button"
-                role="radio"
-                aria-checked={formData.category === cat}
-                onClick={() => handleCategoryPick(cat)}
-                className={`rounded-full border px-5 py-2 text-sm font-medium capitalize ${formData.category === cat ? "border-pink-600 bg-pink-600 text-white" : "border-gray-300 bg-white text-gray-800 hover:border-pink-400"}`}
-              >
-                {cat}
-              </button>
-            ))}
+          <p className="text-sm text-gray-600">
+            Choose the category this product belongs to. It's listed on that category's page and in its menu.
+            Categories come from <strong>Admin → Categories</strong> — add one there and it appears here.
+          </p>
+          <div className="mt-4 space-y-4" role="radiogroup" aria-label="Category">
+            {categories.filter(c => !c.parent_category).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)).map(sec => sec.slug).map(section => {
+              const sectionLabel = categories.find(c => c.slug === section && !c.parent_category)?.name || section;
+              const types = categories
+                .filter(c => c.parent_category === section)
+                .sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0) || a.name.localeCompare(b.name));
+              const chip = (active) => `rounded-full border px-4 py-2 text-sm font-medium ${active ? "border-pink-600 bg-pink-600 text-white" : "border-gray-300 bg-white text-gray-800 hover:border-pink-400"}`;
+              return (
+                <div key={section} className="rounded-lg border border-gray-200 p-3">
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-500">{sectionLabel}{categories.find(c => c.slug === section)?.is_active === false ? " (hidden)" : ""}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {types.map(cat => {
+                      const active = formData.category === section && formData.subcategory === cat.slug;
+                      return (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          onClick={() => setFormData(prev => ({ ...prev, category: section, categories: [section], subcategory: cat.slug }))}
+                          className={chip(active)}
+                        >
+                          {cat.name}{cat.is_active === false ? " (hidden)" : ""}
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={formData.category === section && !formData.subcategory}
+                      onClick={() => setFormData(prev => ({ ...prev, category: section, categories: [section], subcategory: "" }))}
+                      className={`${chip(formData.category === section && !formData.subcategory)} border-dashed`}
+                    >
+                      {types.length ? `Other ${sectionLabel.toLowerCase()}` : `All ${sectionLabel.toLowerCase()}`}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
           </div>
-
-          <div className="space-y-2 mt-4">
-            <Label htmlFor="subcategory">Type of clothing</Label>
-            <Select value={formData.subcategory || "none"} onValueChange={(val) => {
-              // The list can fire an empty change while categories are still loading: keep the chosen type
-              if (!val) return;
-              handleInputChange("subcategory", val === "none" ? "" : val);
-            }}>
-              <SelectTrigger id="subcategory">
-                <SelectValue placeholder="Choose a type" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">None — only in "{formData.category}"</SelectItem>
-                {categories.filter(cat => cat.parent_category === formData.category).map(cat => (
-                  <SelectItem key={cat.id} value={cat.slug}>{cat.name}{cat.is_active === false ? " (hidden)" : ""}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <p className="mt-3 text-sm text-gray-700">
+            Listed under: <strong>{categories.find(c => c.slug === formData.category && !c.parent_category)?.name || formData.category || "—"}</strong>
+            {formData.subcategory && <> → <strong>{categories.find(c => c.slug === formData.subcategory)?.name || formData.subcategory}</strong></>}
+          </p>
         </CardContent>
       </Card>
 

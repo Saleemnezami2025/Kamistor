@@ -7,6 +7,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { CartItem, Wishlist, User, Category, NewsletterSubscription } from "@/api/entities";
 import AIHelper from "../components/AIHelper";
 import LoginModal from "../components/LoginModal";
+import { useSections } from "@/lib/sections";
 import EnhancedSearch from "../components/EnhancedSearch";
 import { WhatsAppButton } from "../components/Consultation";
 import { SITE, POLICIES } from "@/config/site";
@@ -22,11 +23,6 @@ const BARE_PAGES = ["Admin", "Atelier", "Seller"];
 // Pages that draw their own app-style top bar on phones
 const OWN_PHONE_HEADER = ["Shop", "Cart", "ProductDetails"];
 
-const MAIN_NAV = [
-  { name: "Women", category: "women" },
-  { name: "Men", category: "men" },
-  { name: "Kids", category: "kids" }
-];
 
 export default function Layout({ children, currentPageName }) {
   const location = useLocation();
@@ -35,7 +31,11 @@ export default function Layout({ children, currentPageName }) {
   const [cartCount, setCartCount] = useState(0);
   const [wishlistCount, setWishlistCount] = useState(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [navCategories, setNavCategories] = useState({ women: [], men: [], kids: [] });
+  // Sections (Women, Men, Kids, and any added in Admin -> Categories) and their types
+  const { sections, typesOf } = useSections();
+  const MAIN_NAV = sections.map(sec => ({ name: sec.name, category: sec.slug }));
+  const navCategories = Object.fromEntries(sections.map(sec => [sec.slug, typesOf(sec.slug)]));
+  const openSection = location.pathname.split('/')[1]?.toLowerCase() || '';
   const [activeDropdown, setActiveDropdown] = useState(null);
   const [showAIHelper, setShowAIHelper] = useState(false);
   const [showLoginModal, setShowLoginModal] = useState(false);
@@ -86,17 +86,6 @@ export default function Layout({ children, currentPageName }) {
   useEffect(() => {
     if (bare) return;
     initializeAppState();
-    Category.list('sort_order')
-      .then(allCats => {
-        const grouped = { women: [], men: [], kids: [] };
-        allCats.forEach((cat) => {
-          if (cat.is_active !== false && cat.parent_category && grouped[cat.parent_category]) {
-            grouped[cat.parent_category].push(cat);
-          }
-        });
-        setNavCategories(grouped);
-      })
-      .catch(error => console.error("Failed to load categories for nav", error));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bare]);
 
@@ -212,8 +201,8 @@ export default function Layout({ children, currentPageName }) {
           <ul className="container-x flex items-center justify-center gap-10 text-[14px] font-medium">
             <li><NavItem to="/" active={currentPageName === 'Home'}>Home</NavItem></li>
             {MAIN_NAV.map((item) => {
-              const hasMenu = navCategories[item.category].length > 0 || item.category === 'men';
-              const active = currentPageName === 'Shop' && new URLSearchParams(location.search).get('category') === item.category;
+              const hasMenu = navCategories[item.category].length > 0;
+              const active = currentPageName === 'Shop' && openSection === item.category;
               return (
                 <li
                   key={item.category}
@@ -423,6 +412,7 @@ function CountDot({ value }) {
 }
 
 function SiteFooter({ user, onLogout, onStyleQuiz }) {
+  const { sections } = useSections();
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState("");
 
@@ -537,9 +527,7 @@ function SiteFooter({ user, onLogout, onStyleQuiz }) {
         </div>
 
         <FooterColumn title="Shop">
-          <FooterLink to={categoryUrl("women")}>Women</FooterLink>
-          <FooterLink to={categoryUrl("men")}>Men</FooterLink>
-          <FooterLink to={categoryUrl("kids")}>Kids</FooterLink>
+          {sections.map(sec => <FooterLink key={sec.slug} to={categoryUrl(sec.slug)}>{sec.name}</FooterLink>)}
           <FooterLink to={categoryUrl("women", "party-wedding")}>Party &amp; wedding</FooterLink>
           <FooterLink to={createPageUrl("Shop")}>Shop everything</FooterLink>
           <FooterLink to="/guides">Style guides</FooterLink>

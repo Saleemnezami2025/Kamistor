@@ -12,6 +12,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { UploadFile } from '@/api/integrations';
 import { Switch } from '@/components/ui/switch';
 import AdminHomeTiles from './AdminHomeTiles';
+import { refreshSections } from '@/lib/sections';
 
 export default function AdminCategories() {
   const [categories, setCategories] = useState([]);
@@ -52,6 +53,7 @@ export default function AdminCategories() {
     try {
       const cats = await Category.list('sort_order');
       setCategories(cats);
+      refreshSections(); // the menu, shop pages and product form pick up the change
     } catch (error) {
       toast.error('Failed to load categories.');
       console.error("Error loading categories:", error);
@@ -193,7 +195,8 @@ export default function AdminCategories() {
     }
   };
 
-  const parentCategories = ["women", "men", "kids"];
+  // Sections are categories with no parent (Women, Men, Kids, and any you add)
+  const parentCategories = categories.filter(c => !c.parent_category && c.id !== editingCategory?.id).map(c => ({ slug: c.slug, name: c.name }));
 
   return (
     <div className="space-y-6">
@@ -248,13 +251,16 @@ export default function AdminCategories() {
                     <SelectValue placeholder="Select a parent menu..." />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="null">None (This is a Main Homepage Category)</SelectItem>
+                    <SelectItem value="null">None — this is a new section in the main menu (like Women)</SelectItem>
                     {parentCategories.map(pCat => (
-                      <SelectItem key={pCat} value={pCat}>{pCat.charAt(0).toUpperCase() + pCat.slice(1)}</SelectItem>
+                      <SelectItem key={pCat.slug} value={pCat.slug}>{pCat.name}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
-                <p className="text-xs text-gray-500">Women, Men or Kids for a type of clothing (e.g. Suits). It then shows in that menu and in the product form.</p>
+                <p className="text-xs text-gray-500">
+                  Pick a section for a type of clothing (e.g. Suits under Women) — it shows in that section's menu, as a tab on its page and in the product form.
+                  Choose <strong>None</strong> to add a whole new section next to Women, Men and Kids (e.g. Accessories).
+                </p>
               </div>
 
               <div className="space-y-2">
@@ -310,7 +316,7 @@ export default function AdminCategories() {
                     <div className="space-y-1">
                       <label className="text-sm">Name on the homepage <span className="text-xs text-gray-500">(optional)</span></label>
                       <Input value={formState.home_label} maxLength={80} onChange={(e) => setFormState(prev => ({ ...prev, home_label: e.target.value }))}
-                        placeholder={formState.parent_category ? `e.g. ${formState.parent_category === 'men' ? "Men's" : formState.parent_category === 'kids' ? "Kids'" : "Women's"} ${formState.name || 'Suits'}` : formState.name || 'Uses the category name'} />
+                        placeholder={formState.parent_category ? `e.g. ${(parentCategories.find(x => x.slug === formState.parent_category)?.name || '')}'s ${formState.name || 'Suits'}`.replace("Kids's", "Kids'") : formState.name || 'Uses the category name'} />
                       <p className="text-xs text-gray-500">Leave empty to use “{formState.name || 'the category name'}”.</p>
                     </div>
                     <div className="space-y-1">
@@ -356,7 +362,11 @@ export default function AdminCategories() {
               {loading ? (
                 <TableRow><TableCell colSpan="6">Loading categories...</TableCell></TableRow>
               ) : (
-                categories.map(category => (
+                // Each section, then its types
+                [...categories.filter(c => !c.parent_category).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)),
+                  ...categories.filter(c => c.parent_category && !categories.some(p => !p.parent_category && p.slug === c.parent_category))]
+                  .flatMap(sec => sec.parent_category ? [sec] : [sec, ...categories.filter(c => c.parent_category === sec.slug).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0))])
+                  .map(category => (
                   <TableRow key={category.id}>
                     <TableCell>
                       {category.image
@@ -364,12 +374,14 @@ export default function AdminCategories() {
                         : <span className="flex h-11 w-11 items-center justify-center rounded-full border border-dashed text-[10px] text-gray-400">No photo</span>}
                     </TableCell>
                     <TableCell>
-                      {category.parent_category && (
-                        <Badge variant="outline" className="mr-2 capitalize">
-                          {category.parent_category} &gt;
+                      {category.parent_category ? (
+                        <Badge variant="outline" className="mr-2 ml-4 capitalize">
+                          {categories.find(c => c.slug === category.parent_category && !c.parent_category)?.name || category.parent_category} &gt;
                         </Badge>
+                      ) : (
+                        <Badge className="mr-2 bg-gray-900">Section</Badge>
                       )}
-                      {category.name}
+                      <span className={category.parent_category ? '' : 'font-semibold'}>{category.name}</span>
                     </TableCell>
                     <TableCell>/{category.parent_category ? `${category.parent_category}/` : ''}{category.slug}<span className="ml-2 text-xs text-gray-500">{productCounts[category.slug] || 0} products</span></TableCell>
                     <TableCell>

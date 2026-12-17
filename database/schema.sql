@@ -763,3 +763,9 @@ UPDATE home_tiles t SET category_id = c.id
 UPDATE categories c SET image = t.image FROM home_tiles t WHERE t.category_id = c.id AND COALESCE(c.image, '') = '' AND t.image IS NOT NULL;
 -- A label the same as the category name isn't needed: the circle follows the category's name
 UPDATE home_tiles t SET name = NULL FROM categories c WHERE t.category_id = c.id AND LOWER(TRIM(t.name)) = LOWER(TRIM(c.name));
+
+-- Sections are managed in Admin -> Categories (a category with no parent is a section, like Women),
+-- so products and categories are no longer limited to women / men / kids. The app checks that a
+-- product's section and type exist (routes/products.js, routes/categories.js).
+ALTER TABLE products DROP CONSTRAINT IF EXISTS products_category_check;
+ALTER TABLE categories DROP CONSTRAINT IF EXISTS categories_parent_category_check;

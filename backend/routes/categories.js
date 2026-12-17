@@ -4,6 +4,19 @@ const { v4: uuidv4 } = require('uuid');
 const pool = require('../config/db');
 const admin = require('../middleware/admin');
 const { uploadImages } = require('../config/multer');
+const { getSections, clearSections, RESERVED_SLUGS } = require('../utils/sections');
+
+// A category is either a section (no parent: Women, Men, Kids, Accessories…) or a type inside one.
+// Returns a message when the parent or web address can't be used.
+async function checkPlace(c, currentId = null) {
+  if (c.parent_category) {
+    const sections = await getSections();
+    if (!sections.some(s => s.slug === c.parent_category && s.id !== currentId)) return 'Choose a section that exists';
+  } else if (RESERVED_SLUGS.has(c.slug)) {
+    return `“${c.slug}” is already used by another page of the site — choose a different web address`;
+  }
+  return null;
+}
 
 const toBool = (value, fallback) => {
   if (value === undefined || value === null || value === '') return fallback;
@@ -122,6 +135,8 @@ router.post('/', admin, uploadImages.single('image'), async (req, res) => {
     }
     const [[taken]] = await pool.query('SELECT id FROM categories WHERE slug = ?', [c.slug]);
     if (taken) return res.status(400).json({ error: 'Another category already uses that web address' });
+    const placeError = await checkPlace(c);
+    if (placeError) return res.status(400).json({ error: placeError });
 
     await pool.query(
       `INSERT INTO categories (id, name, slug, description, image, parent_category, category_type, sort_order, is_active, parent_id, created_by)
@@ -130,6 +145,7 @@ router.post('/', admin, uploadImages.single('image'), async (req, res) => {
         c.sort_order, c.is_active, c.parent_id, req.user.email]
     );
 
+    clearSections();
     res.json({ id, message: 'Category created' });
   } catch (error) {
     console.error('Category creation error:', error);
@@ -151,6 +167,22 @@ router.put('/:id', admin, uploadImages.single('image'), async (req, res) => {
     if (!current) return res.status(404).json({ error: 'Category not found' });
     const [[taken]] = await pool.query('SELECT id FROM categories WHERE slug = ? AND id <> ?', [c.slug, req.params.id]);
     if (taken) return res.status(400).json({ error: 'Another category already uses that web address' });
+    const placeError = await checkPlace(c, current.id);
+    if (placeError) return res.status(400).json({ error: placeError });
+    // A type with products can't become a section of its own (move its products first)
+    if (current.parent_category && !c.parent_category) {
+      const [[used]] = await pool.query('SELECT COUNT(*)::int AS n FROM products WHERE subcategory = ?', [current.slug]);
+      if (used.n) return res.status(400).json({ error: `${used.n} products are filed under this type. Move them first, or add a new section instead.` });
+    }
+    // A section with types or products can't be turned into a type of another section
+    if (!current.parent_category && c.parent_category) {
+      const [[used]] = await pool.query(
+        'SELECT (SELECT COUNT(*) FROM categories WHERE parent_category = ?)::int AS types, (SELECT COUNT(*) FROM products WHERE category = ?)::int AS products',
+        [current.slug, current.slug]);
+      if (used.types || used.products) {
+        return res.status(400).json({ error: `This section has ${used.types} types and ${used.products} products. Move them first.` });
+      }
+    }
 
     await pool.transaction(async (tx) => {
       // COALESCE keeps the stored image when the form doesn't send one
@@ -161,8 +193,17 @@ router.put('/:id', admin, uploadImages.single('image'), async (req, res) => {
         [c.name, c.slug, c.description, c.image || null, c.parent_category, c.category_type,
           c.sort_order, c.is_active, c.parent_id, req.params.id]
       );
-      // A new web address: move the products filed under the old one, and fix homepage links to it
-      if (current.slug !== c.slug) {
+      // A section's new web address: its products and types move with it
+      if (!current.parent_category && !c.parent_category && current.slug !== c.slug) {
+        await tx.query('UPDATE products SET category = ? WHERE category = ?', [c.slug, current.slug]);
+        await tx.query('UPDATE categories SET parent_category = ? WHERE parent_category = ?', [c.slug, current.slug]);
+      }
+      // A type moved to another section: its products move too
+      if (current.parent_category && c.parent_category && current.parent_category !== c.parent_category) {
+        await tx.query('UPDATE products SET category = ? WHERE subcategory = ?', [c.parent_category, current.slug]);
+      }
+      // A type's new web address: move the products filed under the old one, and fix homepage links to it
+      if (current.parent_category && current.slug !== c.slug) {
         await tx.query('UPDATE products SET subcategory = ? WHERE subcategory = ?', [c.slug, current.slug]);
         if (current.parent_category) {
           await tx.query('UPDATE home_tiles SET link = ? WHERE link = ?',
@@ -171,6 +212,7 @@ router.put('/:id', admin, uploadImages.single('image'), async (req, res) => {
       }
     });
 
+    clearSections();
     res.json({ message: 'Category updated' });
   } catch (error) {
     console.error('Category update error:', error);
@@ -209,8 +251,18 @@ router.put('/:id/homepage', admin, async (req, res) => {
 // Delete category (admin only) — its homepage circle goes with it
 router.delete('/:id', admin, async (req, res) => {
   try {
+    const [[cat]] = await pool.query('SELECT slug, parent_category FROM categories WHERE id = ?', [req.params.id]);
+    if (cat && !cat.parent_category) {
+      const [[used]] = await pool.query(
+        'SELECT (SELECT COUNT(*) FROM categories WHERE parent_category = ?)::int AS types, (SELECT COUNT(*) FROM products WHERE category = ?)::int AS products',
+        [cat.slug, cat.slug]);
+      if (used.types || used.products) {
+        return res.status(400).json({ error: `This section still has ${used.types} types and ${used.products} products. Move or delete them first, or switch the section off instead.` });
+      }
+    }
     await pool.query('DELETE FROM home_tiles WHERE category_id = ?', [req.params.id]);
     await pool.query('DELETE FROM categories WHERE id = ?', [req.params.id]);
+    clearSections();
     res.json({ message: 'Category deleted' });
   } catch (error) {
     res.status(500).json({ error: error.message });

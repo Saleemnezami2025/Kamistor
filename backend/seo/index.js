@@ -17,7 +17,8 @@ const DIST = path.join(__dirname, '..', '..', 'frontend', 'dist');
 const GUIDES_FILE = path.join(__dirname, '..', '..', 'frontend', 'src', 'content', 'guides.json');
 const CATEGORY_COPY_FILE = path.join(__dirname, '..', '..', 'frontend', 'src', 'content', 'categoryCopy.json');
 const loadCategoryCopy = () => { try { return JSON.parse(fs.readFileSync(CATEGORY_COPY_FILE, 'utf8')); } catch { return {}; } };
-const CATEGORIES = ['women', 'men', 'kids'];
+const { getSections } = require('../utils/sections');
+// Written copy for the original three sections; sections added in Admin -> Categories use their own name and description
 const CATEGORY_TITLES = { women: "Women's clothing", men: "Men's clothing", kids: "Kids' clothing" };
 const CATEGORY_BLURBS = {
   women: 'Afghan dresses, Pakistani suits, party and wedding wear, kurtis and dupattas — shipped from Sacramento, California.',
@@ -32,6 +33,13 @@ const abs = (p) => (/^https?:\/\//.test(p || '') ? p : `${SITE_URL}${String(p ||
 const money = (n) => Number(n || 0).toFixed(2);
 const productPath = (p) => `/products/${p.slug || p.id}`;
 const categoryPath = (c, s) => (s ? `/${c}/${s}` : `/${c}`);
+// Active sections from Admin -> Categories, with a title and blurb for each
+const activeSections = async () => (await getSections()).filter(x => x.is_active).map(x => ({
+  slug: x.slug,
+  title: CATEGORY_TITLES[x.slug] || x.name,
+  blurb: CATEGORY_BLURBS[x.slug] || x.description || `${x.name} from Kamistor — shipped from Sacramento, California.`
+}));
+const sectionTitle = (sections, slug) => sections.find(x => x.slug === slug)?.title || CATEGORY_TITLES[slug] || titleCase(slug);
 const titleCase = (s) => String(s || '').replace(/(^|[-\s])(\w)/g, (m, a, b) => `${a === '-' ? ' ' : a}${b.toUpperCase()}`);
 
 const loadGuides = () => {
@@ -158,6 +166,7 @@ async function renderRoute(urlPath, query) {
     return { title: 'Kamistor', noindex: true };
   }
 
+  const sections = await activeSections();
   if (!first) {
     const [rows] = await pool.query(`${PUBLIC_PRODUCTS} ORDER BY p.featured DESC, p.created_date DESC LIMIT 24`);
     const products = rows.map(parseProduct);
@@ -166,7 +175,7 @@ async function renderRoute(urlPath, query) {
       jsonLd: [itemList(products)],
       body: wrap(`<h1>Kamistor — Afghan and Pakistani clothing from Sacramento, California</h1>
 <p>Clothing for women, men and kids: Afghan dresses, Pakistani suits, shalwar kameez and perahan tunban, festive wear for Eid, Nowruz and weddings, and made-to-measure garments cut to your measurements. Ships from inside the US — no customs or duties.</p>
-<h2>Shop by category</h2><ul>${CATEGORIES.map(c => `<li><a href="${categoryPath(c)}">${CATEGORY_TITLES[c]}</a> — ${esc(CATEGORY_BLURBS[c])}</li>`).join('')}<li><a href="/CustomClothing">Made-to-measure shalwar kameez</a></li></ul>
+<h2>Shop by category</h2><ul>${sections.map(c => `<li><a href="${categoryPath(c.slug)}">${esc(c.title)}</a> — ${esc(c.blurb)}</li>`).join('')}<li><a href="/CustomClothing">Made-to-measure shalwar kameez</a></li></ul>
 <h2>Featured</h2>${productCards(products)}
 <h2>Guides</h2><ul>${guides.map(g => `<li><a href="/guides/${esc(g.slug)}">${esc(g.title)}</a></li>`).join('')}</ul>`)
     };
@@ -185,7 +194,7 @@ async function renderRoute(urlPath, query) {
       image: p.images[0] ? abs(p.images[0]) : undefined,
       type: 'product',
       jsonLd: productJsonLd(p),
-      body: wrap(`<nav aria-label="Breadcrumb"><a href="/">Home</a> / <a href="${categoryPath(p.category)}">${CATEGORY_TITLES[p.category] || 'Shop'}</a>${p.subcategory ? ` / <a href="${categoryPath(p.category, p.subcategory)}">${esc(titleCase(p.subcategory))}</a>` : ''}</nav>
+      body: wrap(`<nav aria-label="Breadcrumb"><a href="/">Home</a> / <a href="${categoryPath(p.category)}">${esc(sectionTitle(sections, p.category))}</a>${p.subcategory ? ` / <a href="${categoryPath(p.category, p.subcategory)}">${esc(titleCase(p.subcategory))}</a>` : ''}</nav>
 <h1>${esc(p.name)}</h1>
 <p><strong>$${money(p.price)}</strong>${p.sale && p.original_price ? ` <s>$${money(p.original_price)}</s>` : ''} · ${p.stock > 0 ? (p.stock <= 5 ? `Only ${p.stock} left` : 'In stock') : 'Sold out'}${p.rating_count ? ` · ${p.rating_avg}/5 from ${p.rating_count} review${p.rating_count === 1 ? '' : 's'}` : ''}</p>
 ${p.vendor_name ? `<p>Sold and shipped by <a href="/shops/${esc(p.vendor_slug)}">${esc(p.vendor_name)}</a></p>` : '<p>Sold and shipped by Kamistor from Sacramento, California — no customs or duties.</p>'}
@@ -197,13 +206,14 @@ ${related.length ? `<h2>You may also like</h2>${productCards(related.map(parsePr
     };
   }
 
-  if (first === 'shop' || CATEGORIES.includes(first)) {
+  const section = sections.find(x => x.slug === first);
+  if (first === 'shop' || section) {
     const category = first === 'shop' ? null : first;
     const sub = category ? parts[1] : null;
     let subName = null;
     if (sub) {
       const [cats] = await pool.query("SELECT name FROM categories WHERE slug = ? AND parent_category = ? AND COALESCE(is_active, TRUE)", [sub, category]);
-      if (!cats[0]) return { status: 404, title: 'Page not found | Kamistor', noindex: true, body: wrap(`<h1>Page not found</h1><p><a href="${categoryPath(category)}">${CATEGORY_TITLES[category]}</a></p>`) };
+      if (!cats[0]) return { status: 404, title: 'Page not found | Kamistor', noindex: true, body: wrap(`<h1>Page not found</h1><p><a href="${categoryPath(category)}">${esc(section.title)}</a></p>`) };
       subName = cats[0].name;
     }
     const where = [category ? 'p.category = ?' : null, sub ? 'p.subcategory = ?' : null].filter(Boolean);
@@ -214,16 +224,16 @@ ${related.length ? `<h2>You may also like</h2>${productCards(related.map(parsePr
       : [[]];
     const copy = loadCategoryCopy()[category ? (sub ? `${category}/${sub}` : category) : 'all'] || null;
     const faqs = (copy?.faqs || []).map(([question, answer]) => ({ question, answer }));
-    const heading = copy?.h1 || (subName ? `${subName} — ${CATEGORY_TITLES[category]}` : category ? CATEGORY_TITLES[category] : 'All clothing');
-    const intro = copy?.intro || (category ? CATEGORY_BLURBS[category] : 'Everything from Kamistor, Sacramento — women, men and kids.');
+    const heading = copy?.h1 || (subName ? `${subName} — ${section.title}` : category ? section.title : 'All clothing');
+    const intro = copy?.intro || (category ? section.blurb : 'Everything from Kamistor, Sacramento — women, men and kids.');
     const pagePath = category ? categoryPath(category, sub) : '/shop';
     return {
       title: copy?.title || `${heading} | Afghan & Pakistani Clothing | Kamistor`,
-      description: copy?.description || (category ? CATEGORY_BLURBS[category] : 'Shop all Kamistor clothing for women, men and kids — Afghan and Pakistani wear shipped from Sacramento, California.'),
+      description: copy?.description || (category ? section.blurb : 'Shop all Kamistor clothing for women, men and kids — Afghan and Pakistani wear shipped from Sacramento, California.'),
       jsonLd: [
         { '@context': 'https://schema.org', '@type': 'CollectionPage', name: heading, url: abs(pagePath) },
         itemList(products),
-        breadcrumbs([['Home', '/'], ...(category ? [[CATEGORY_TITLES[category], categoryPath(category)]] : [['Shop', '/shop']]), ...(sub ? [[subName, pagePath]] : [])]),
+        breadcrumbs([['Home', '/'], ...(category ? [[section.title, categoryPath(category)]] : [['Shop', '/shop']]), ...(sub ? [[subName, pagePath]] : [])]),
         ...(faqs.length ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faqs.map(f => ({ '@type': 'Question', name: f.question, acceptedAnswer: { '@type': 'Answer', text: f.answer } })) }] : [])
       ],
       body: wrap(`<h1>${esc(heading)}</h1><p>${esc(intro)}</p>
@@ -286,7 +296,7 @@ async function legacyRedirect(urlPath, query) {
     const [rows] = await pool.query('SELECT slug, id FROM products WHERE id = ? OR slug = ?', [String(query.id), String(query.id)]);
     return rows[0] ? productPath(rows[0]) : null;
   }
-  if (page === '/shop' && query.category && !query.search && CATEGORIES.includes(String(query.category))) {
+  if (page === '/shop' && query.category && !query.search && (await activeSections()).some(x => x.slug === String(query.category))) {
     return categoryPath(String(query.category), query.subcategory ? String(query.subcategory) : null);
   }
   if (page === '/store' && query.shop) return `/shops/${encodeURIComponent(String(query.shop))}`;
@@ -329,13 +339,15 @@ function fillTemplate(page, urlPath) {
 async function sitemap(req, res) {
   try {
     const [products] = await pool.query(`${PUBLIC_PRODUCTS} ORDER BY p.updated_date DESC`);
-    const [subs] = await pool.query("SELECT slug, parent_category, updated_date FROM categories WHERE category_type = 'subcategory' AND COALESCE(is_active, TRUE) AND parent_category IN ('women', 'men', 'kids')");
+    const sections = await activeSections();
+    const [allSubs] = await pool.query("SELECT slug, parent_category, updated_date FROM categories WHERE parent_category IS NOT NULL AND COALESCE(is_active, TRUE)");
+    const subs = allSubs.filter(x => sections.some(sec => sec.slug === x.parent_category));
     const [shops] = await pool.query('SELECT slug, updated_date FROM vendors WHERE is_active = TRUE');
     const day = (d) => (d ? new Date(d).toISOString().slice(0, 10) : undefined);
     const urls = [
       { loc: '/', priority: '1.0' },
       { loc: '/shop' },
-      ...CATEGORIES.map(c => ({ loc: categoryPath(c), priority: '0.9' })),
+      ...sections.map(c => ({ loc: categoryPath(c.slug), priority: '0.9' })),
       ...subs.map(s => ({ loc: categoryPath(s.parent_category, s.slug), lastmod: day(s.updated_date) })),
       { loc: '/CustomClothing', priority: '0.9' },
       { loc: '/guides' },
