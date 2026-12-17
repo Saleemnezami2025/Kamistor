@@ -229,6 +229,12 @@ function OrderDetail({ order, tailors, onUpdated }) {
         {order.status === 'pending' && (
           <div className="mt-2 space-y-3">
             <p className="text-sm text-gray-700">Check the measurements below look sensible, agree the price and payment with the customer, then confirm.</p>
+            {order.assigned_tailor_id && (
+              <p className="rounded bg-violet-50 px-3 py-2 text-sm text-violet-900">
+                This is <strong>{order.assigned_tailor_name}</strong>'s own design. Confirming sends it straight to them to start
+                {order.tailor_fee != null && <> · their pay {`$${Number(order.tailor_fee).toFixed(2)}`}</>}.
+              </p>
+            )}
             <div className="flex flex-wrap items-end gap-3">
               <div>
                 <Label htmlFor="price">Final price ($)</Label>
@@ -236,8 +242,12 @@ function OrderDetail({ order, tailors, onUpdated }) {
               </div>
               <Button disabled={busy} onClick={() => run(async () => {
                 if (Number(price) !== order.price) await CustomOrder.update(order.id, { price: Number(price) });
-                return CustomOrder.setStatus(order.id, 'confirmed', 'Measurements and price confirmed');
-              }, "Order confirmed")}>Confirm order</Button>
+                return order.assigned_tailor_id
+                  ? CustomOrder.setStatus(order.id, 'assigned', `Confirmed and sent to ${order.assigned_tailor_name}`)
+                  : CustomOrder.setStatus(order.id, 'confirmed', 'Measurements and price confirmed');
+              }, order.assigned_tailor_id ? `Confirmed — sent to ${order.assigned_tailor_name}` : "Order confirmed")}>
+                {order.assigned_tailor_id ? `Confirm and send to ${order.assigned_tailor_name.split(' ')[0]}` : 'Confirm order'}
+              </Button>
             </div>
           </div>
         )}
@@ -245,7 +255,9 @@ function OrderDetail({ order, tailors, onUpdated }) {
         {(['confirmed', 'pending'].includes(order.status) || inProduction) && (
           <div className="mt-4 space-y-3">
             <p className="text-sm text-gray-700">
-              {inProduction ? `With ${order.assigned_tailor_name}. You can reassign if needed.` : 'Assign a tailor and set when it should be finished.'}
+              {inProduction ? `With ${order.assigned_tailor_name}. You can reassign if needed.`
+                : order.assigned_tailor_id ? `Or give it to a different tailor instead (for example if ${order.assigned_tailor_name} is unavailable).`
+                : 'Assign a tailor and set when it should be finished.'}
             </p>
             {tailors.length === 0 ? (
               <p className="flex items-center gap-2 text-sm text-amber-700"><AlertTriangle className="h-4 w-4" /> Add a tailor under “Tailors & Staff” first.</p>

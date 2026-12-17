@@ -85,6 +85,10 @@ export default function CustomClothing() {
   const updateAddress = (patch) => setOrderData(prev => ({ ...prev, customer_address: { ...prev.customer_address, ...patch } }));
 
   const selectedProduct = products.find(p => p.id === orderData.custom_product_id);
+  // Tailor designs set their own embroidery offer; Kamistor's garments default to $15
+  const embroidery = selectedProduct?.is_tailor_design
+    ? { available: Boolean(selectedProduct.customization_options?.embroidery_available), cost: Number(selectedProduct.customization_options?.embroidery_cost) || 0 }
+    : { available: true, cost: Number(selectedProduct?.customization_options?.embroidery_cost) || 15 };
 
   const priceBreakdown = () => {
     if (!selectedProduct) return null;
@@ -95,8 +99,8 @@ export default function CustomClothing() {
       const cost = fabric ? Number(fabric.additional_cost) || 0 : (fabrics.length === 0 ? DEFAULT_FABRIC_COSTS[fabricKey(orderData.fabric_type)] || 0 : 0);
       lines.push({ label: `${humanize(fabric?.fabric || orderData.fabric_type)} fabric`, amount: cost });
     }
-    if (orderData.customizations?.embroidery) {
-      lines.push({ label: "Embroidery", amount: Number(selectedProduct.customization_options?.embroidery_cost) || 15 });
+    if (orderData.customizations?.embroidery && embroidery.available) {
+      lines.push({ label: "Embroidery", amount: embroidery.cost });
     }
     return { lines, total: lines.reduce((sum, l) => sum + l.amount, 0) };
   };
@@ -140,7 +144,7 @@ export default function CustomClothing() {
         ...orderData,
         clothing_style: selectedProduct.style
       });
-      setPlacedOrder(order);
+      setPlacedOrder({ ...order, maker_name: selectedProduct.is_tailor_design ? selectedProduct.maker_name : null });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (error) {
       console.error("Error creating order:", error);
@@ -167,7 +171,7 @@ export default function CustomClothing() {
           <h1 className="mt-3 font-display text-5xl md:text-6xl leading-[1.05] text-ink">Thank you, {placedOrder.customer_name.split(' ')[0]}.</h1>
           <p className="mt-6 text-lg text-ink-soft leading-relaxed">
             Your {placedOrder.garment_name} is order <strong className="text-ink">{placedOrder.order_number}</strong>.
-            We'll check your measurements, confirm the price and payment with you, then hand it to a tailor.
+            We'll check your measurements, confirm the price and payment with you, then hand it to {placedOrder.maker_name ? `${placedOrder.maker_name}, who designed it` : 'a tailor'}.
             You can follow every stage — cutting, stitching, finishing, quality check and shipping — with your order number.
           </p>
           <ol className="mt-10 grid grid-cols-2 sm:grid-cols-5 gap-px bg-ink/10 border border-ink/10">
@@ -203,6 +207,7 @@ export default function CustomClothing() {
           <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
             <ConsultationButton label="Not sure? Free video consultation in Dari, Pashto, Urdu or English" className="font-semibold text-rose-700 underline-offset-4 hover:underline" />
             <Link to="/FitPromise" className="text-ink-soft underline underline-offset-4">Our Fit Promise</Link>
+            <Link to="/Join" className="text-ink-soft underline underline-offset-4">Are you a tailor? Sell your designs</Link>
           </div>
 
           <nav aria-label="Order steps" className="mt-10">
@@ -243,8 +248,9 @@ export default function CustomClothing() {
               onSelect={(product) => update({
                 custom_product_id: product.id,
                 clothing_style: product.style,
-                // A different garment may offer different fabrics
-                fabric_type: product.id === orderData.custom_product_id ? orderData.fabric_type : ""
+                // A different garment may offer different fabrics and colours
+                fabric_type: product.id === orderData.custom_product_id ? orderData.fabric_type : "",
+                color: product.id === orderData.custom_product_id ? orderData.color : ""
               })}
             />
           )}
@@ -271,6 +277,7 @@ export default function CustomClothing() {
             <CustomizationOptions
               customizations={orderData.customizations}
               onChange={(customizations) => update({ customizations })}
+              embroidery={embroidery}
             />
           )}
 

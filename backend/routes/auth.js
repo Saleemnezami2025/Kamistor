@@ -95,6 +95,82 @@ router.post('/login', async (req, res) => {
   }
 });
 
+// "Continue with Google" — the browser gets a signed ID token from Google; we check the signature
+// and that it was issued for our own Client ID before trusting the email inside it.
+// Switched on by GOOGLE_CLIENT_ID in backend/.env (from Google Cloud → Credentials).
+let googleClient = null;
+const googleClientId = () => String(process.env.GOOGLE_CLIENT_ID || '').trim();
+
+router.get('/google/config', (req, res) => {
+  res.json({ client_id: googleClientId() || null });
+});
+
+router.post('/google', async (req, res) => {
+  try {
+    const clientId = googleClientId();
+    if (!clientId) return res.status(503).json({ error: "Google sign-in isn't switched on yet" });
+    const credential = String(req.body?.credential || '');
+    if (!credential) return res.status(400).json({ error: 'Missing Google sign-in' });
+
+    let payload;
+    try {
+      if (!googleClient) {
+        const { OAuth2Client } = require('google-auth-library');
+        googleClient = new OAuth2Client(clientId);
+      }
+      const ticket = await googleClient.verifyIdToken({ idToken: credential, audience: clientId });
+      payload = ticket.getPayload();
+    } catch {
+      recordLogin(req, { login: 'google', success: false, reason: 'Bad Google token' });
+      return res.status(401).json({ error: 'Google sign-in could not be confirmed. Please try again.' });
+    }
+
+    const email = String(payload?.email || '').trim().toLowerCase();
+    if (!email || payload.email_verified !== true) {
+      return res.status(400).json({ error: 'Your Google account email is not verified' });
+    }
+
+    const [users] = await pool.query('SELECT * FROM users WHERE LOWER(email) = ? LIMIT 1', [email]);
+    let user = users[0];
+
+    if (user) {
+      // Staff keep their password (and two-step code for admins); Google is for shoppers only
+      if (user.role && user.role !== 'user') {
+        recordLogin(req, { user, success: false, reason: 'Google: staff account' });
+        return res.status(403).json({ error: 'This is a staff account. Please sign in with your email and password.' });
+      }
+      if (user.is_active === false || user.is_active === 0) {
+        recordLogin(req, { user, success: false, reason: 'Account blocked' });
+        return res.status(403).json({ error: 'This account has been deactivated' });
+      }
+      // Fill in name and photo only if the customer never set them
+      const name = String(payload.name || '').trim().slice(0, 255);
+      const photo = String(payload.picture || '').slice(0, 1000);
+      if ((!user.full_name && name) || (!user.profile_photo && photo)) {
+        await pool.query(
+          'UPDATE users SET full_name = COALESCE(NULLIF(full_name, \'\'), ?), profile_photo = COALESCE(NULLIF(profile_photo, \'\'), ?), updated_date = CURRENT_TIMESTAMP WHERE id = ?',
+          [name || null, photo || null, user.id]
+        );
+        user = { ...user, full_name: user.full_name || name };
+      }
+    } else {
+      // New customer: an account without a password (they can add one later with "Forgot password")
+      const id = uuidv4();
+      const full_name = String(payload.name || '').trim().slice(0, 255);
+      await pool.query(
+        'INSERT INTO users (id, email, password, full_name, role, profile_photo) VALUES (?, ?, NULL, ?, ?, ?)',
+        [id, email, full_name, 'user', String(payload.picture || '').slice(0, 1000) || null]
+      );
+      user = { id, email, full_name, role: 'user', token_version: 0 };
+    }
+
+    recordLogin(req, { user, success: true, reason: 'Google' });
+    res.json({ ...signIn(user), created: !users[0] });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Second step of sign-in for accounts with two-step sign-in
 router.post('/login/mfa', async (req, res) => {
   try {

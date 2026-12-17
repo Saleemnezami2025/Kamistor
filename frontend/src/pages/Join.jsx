@@ -12,8 +12,9 @@ const PATHS = {
     title: "Sew for Kamistor",
     lead: "Make made-to-measure shalwar kameez and suits from home. We bring the customers; you do what you do best.",
     steps: [
-      ["Apply", "Tell us about your work and upload your photo ID."],
-      ["Get orders", "Orders arrive in the Atelier app on your phone, with every measurement and the customer's address."],
+      ["Apply", "Tell us about your work and upload your photo ID. We check it and approve your account."],
+      ["Add your designs", "Show what you can make — photos, fabrics, colours and your price. We review each design and put it in the shop."],
+      ["Get orders", "When a customer orders your design, it comes straight to the Atelier app on your phone, with every measurement and the customer's address."],
       ["Sew, ship, get paid", "Send photos for a quick quality check, post it to the customer, and get paid for every garment at the end of each month."]
     ],
     specialties: ["Men's shalwar kameez", "Women's suits", "Kids' clothes", "Hand embroidery", "Waistcoats", "Alterations"]

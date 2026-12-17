@@ -736,3 +736,12 @@ CREATE TABLE IF NOT EXISTS login_events (
     os VARCHAR(40)
 );
 CREATE INDEX IF NOT EXISTS login_events_date_idx ON login_events (created_date);
+
+-- Tailor designs: approved tailors add their own made-to-measure designs from the Atelier.
+-- Kamistor reviews each one and sets the customer price; orders for it go straight to that tailor.
+-- approval_status: pending (waiting for review) / approved (on the site) / rejected (changes needed)
+ALTER TABLE custom_products ADD COLUMN IF NOT EXISTS tailor_id VARCHAR(36);
+ALTER TABLE custom_products ADD COLUMN IF NOT EXISTS approval_status VARCHAR(20) DEFAULT 'approved';
+ALTER TABLE custom_products ADD COLUMN IF NOT EXISTS review_note TEXT;
+ALTER TABLE custom_products ADD COLUMN IF NOT EXISTS images JSONB;
+CREATE INDEX IF NOT EXISTS custom_products_tailor_idx ON custom_products (tailor_id);

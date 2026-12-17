@@ -12,16 +12,19 @@ import { usePortalApp } from "@/lib/pwa";
 import PortalAppCard from "../components/partner/PortalAppCard";
 import NotificationBell from "../components/partner/NotificationBell";
 import DocumentsPanel from "../components/partner/DocumentsPanel";
+import TailorDesigns from "../components/partner/TailorDesigns";
 import MonthlyStatement, { money } from "../components/partner/MonthlyStatement";
 
 const QUEUES = [
+  // Orders for the tailor's own designs arrive here first; Kamistor confirms payment before work starts
+  { key: 'new', label: 'New', statuses: ['pending', 'confirmed'] },
   { key: 'todo', label: 'To start', statuses: ['assigned'] },
   { key: 'progress', label: 'Sewing', statuses: ['cutting', 'stitching', 'finishing', 'quality_check'] },
   { key: 'ship', label: 'To ship', statuses: ['ready_to_ship'] },
   { key: 'done', label: 'Sent', statuses: ['shipped', 'delivered'] }
 ];
 
-const TABS = [['orders', 'Orders'], ['earnings', 'My pay'], ['documents', 'Documents']];
+const TABS = [['orders', 'Orders'], ['designs', 'My designs'], ['earnings', 'My pay'], ['documents', 'Documents']];
 // Measured on the finished garment for the Fit Promise quality check
 const QC_FIELDS = [
   { key: 'qad_height', label: 'Kameez length' },
@@ -158,7 +161,12 @@ function Workroom({ user, onSignOut }) {
       const list = await CustomOrder.assigned();
       setOrders(list);
       // Open on the queue that needs the tailor most
-      setQueue(q => (list.some(o => o.status === 'ready_to_ship') && q === 'todo' && !list.some(o => o.status === 'assigned') ? 'ship' : q));
+      setQueue(q => {
+        if (q !== 'todo' || list.some(o => o.status === 'assigned')) return q;
+        if (list.some(o => o.status === 'ready_to_ship')) return 'ship';
+        if (list.some(o => ['pending', 'confirmed'].includes(o.status))) return 'new';
+        return q;
+      });
     } catch (error) {
       if (error.response?.status === 403 || error.response?.status === 401) {
         onSignOut();
@@ -226,6 +234,8 @@ function Workroom({ user, onSignOut }) {
       <main className="mx-auto max-w-5xl px-4 pb-28">
         {open ? (
           <OrderSheet order={open} onBack={() => setOpenId(null)} onUpdated={replaceOrder} />
+        ) : tab === 'designs' ? (
+          <TailorDesigns />
         ) : tab === 'earnings' ? (
           <TailorPay />
         ) : tab === 'documents' ? (
@@ -233,7 +243,7 @@ function Workroom({ user, onSignOut }) {
         ) : (
           <>
             <PortalAppCard app={app} appName="Atelier" />
-            <div role="tablist" aria-label="Order queues" className="mt-6 grid grid-cols-4 border border-ink/15">
+            <div role="tablist" aria-label="Order queues" className="mt-6 grid grid-cols-5 border border-ink/15">
               {QUEUES.map(q => (
                 <button
                   key={q.key}
@@ -253,7 +263,7 @@ function Workroom({ user, onSignOut }) {
               <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin" aria-label="Loading" /></div>
             ) : visible.length === 0 ? (
               <p className="py-20 text-center text-ink-muted">
-                {queue === 'todo' ? "Nothing new to start. New orders appear here — and on your phone — when they're assigned to you." : "No orders here."}
+                {queue === 'new' ? "No new orders. When a customer orders one of your designs it shows here first, while Kamistor confirms it." : queue === 'todo' ? "Nothing new to start. New orders appear here — and on your phone — when they're assigned to you." : "No orders here."}
               </p>
             ) : (
               <ul className="mt-6 divide-y divide-ink/10 border-y border-ink/10">
@@ -334,7 +344,9 @@ function OrderRow({ order, onOpen }) {
             {humanize(order.fabric_type)} · {order.color} · for {order.ship_to?.name || order.customer_first_name}
           </p>
           <p className="mt-1 text-sm">
-            {order.status === 'ready_to_ship'
+            {order.awaiting_confirmation
+              ? <span className="font-semibold text-amber-700">Waiting for Kamistor to confirm — don't cut yet</span>
+              : order.status === 'ready_to_ship'
               ? <span className="font-semibold text-emerald-700">Approved — ship to {order.ship_to?.city}</span>
               : <DueLabel date={order.due_date} />}
             {order.tailor_fee > 0 && <span className="text-ink-muted"> · {money(order.tailor_fee)}</span>}
@@ -469,6 +481,16 @@ function OrderSheet({ order, onBack, onUpdated }) {
         <p className="mt-2 text-ink-soft capitalize">{humanize(order.fabric_type)} · {order.color}</p>
         <p className="mt-1 text-sm"><DueLabel date={order.due_date} />{order.tailor_fee > 0 && <span className="text-ink-soft"> · Your pay {money(order.tailor_fee)}</span>}</p>
       </header>
+
+      {order.awaiting_confirmation && (
+        <p className="mt-5 border-l-4 border-amber-500 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <strong>New order for your design.</strong> Kamistor is checking the measurements and payment with the customer.
+          Please don't cut the cloth yet — you'll get a message when it's confirmed, with the delivery address and due date.
+        </p>
+      )}
+      {order.status === 'cancelled' && (
+        <p className="mt-5 border-l-4 border-rose-500 bg-rose-50 px-4 py-3 text-sm text-rose-900"><strong>Cancelled.</strong> Please don't work on this order.</p>
+      )}
 
       <ol className="mt-5 flex gap-1 print:hidden" aria-label="Progress">
         {PRODUCTION_STAGES.map((s) => {

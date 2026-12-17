@@ -580,6 +580,7 @@ function SiteFooter({ user, onLogout, onStyleQuiz }) {
           <FooterLink to={createPageUrl("CustomClothing")}>Start your order</FooterLink>
           <FooterLink to={createPageUrl("SizeGuide")}>How to measure</FooterLink>
           <FooterLink to="/FitPromise">Fit Promise</FooterLink>
+          <FooterLink to="/Join">Tailors: join Kamistor</FooterLink>
           <li><button type="button" onClick={onStyleQuiz} className="group inline-flex items-center gap-2.5 text-ink-soft transition-colors hover:text-rose-600"><ChevronRight className="h-4 w-4 shrink-0 text-rose-400 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />Style quiz</button></li>
         </FooterColumn>
       </div>

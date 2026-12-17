@@ -58,12 +58,15 @@ const parseCustomOrder = (o) => ({
 });
 
 // What a tailor needs to make the garment and post it to the customer
+const WAITING = ['pending', 'confirmed'];
 const forTailor = (o) => ({
   id: o.id,
+  awaiting_confirmation: WAITING.includes(o.status),
   order_number: o.order_number,
   created_date: o.created_date,
   customer_first_name: String(o.customer_name || '').split(' ')[0],
-  ship_to: {
+  // The customer's address and phone are shared once Kamistor has confirmed the order
+  ship_to: WAITING.includes(o.status) || o.status === 'cancelled' ? null : {
     name: o.customer_name,
     phone: o.customer_phone,
     ...o.customer_address
@@ -139,15 +142,29 @@ router.post('/', async (req, res) => {
       return res.status(400).json({ error: `Missing measurements: ${missing.join(', ')}` });
     }
 
+    const AVAILABLE = `p.is_active = TRUE AND COALESCE(p.approval_status, 'approved') = 'approved'
+      AND (p.tailor_id IS NULL OR (u.is_active = TRUE AND u.role = 'tailor'))`;
     const [products] = custom_product_id
-      ? await pool.query('SELECT * FROM custom_products WHERE id = ? AND is_active = TRUE', [custom_product_id])
-      : await pool.query('SELECT * FROM custom_products WHERE style = ? AND is_active = TRUE ORDER BY sort_order LIMIT 1', [clothing_style]);
+      ? await pool.query(`SELECT p.*, u.full_name AS tailor_name FROM custom_products p LEFT JOIN users u ON u.id = p.tailor_id
+          WHERE p.id = ? AND ${AVAILABLE}`, [custom_product_id])
+      : await pool.query(`SELECT p.*, u.full_name AS tailor_name FROM custom_products p LEFT JOIN users u ON u.id = p.tailor_id
+          WHERE p.style = ? AND p.tailor_id IS NULL AND ${AVAILABLE} ORDER BY p.sort_order LIMIT 1`, [clothing_style]);
     if (products.length === 0) {
       return res.status(400).json({ error: 'This garment is not available for custom orders right now' });
     }
     const product = products[0];
     const fabrics = parseJson(product.available_fabrics, []);
     const options = parseJson(product.customization_options, {});
+    const isDesign = Boolean(product.tailor_id);
+
+    // When the garment lists its own colours, the order must use one of them
+    const colors = parseJson(product.available_colors, []);
+    const chosenColor = colors.find(c => String(c?.name || c).toLowerCase() === String(color).trim().toLowerCase());
+    if (colors.length > 0 && !chosenColor) {
+      return res.status(400).json({ error: 'The selected colour is not available for this garment' });
+    }
+    // A tailor's design offers embroidery only if the tailor said so
+    const wantsEmbroidery = Boolean(customizations?.embroidery) && !(isDesign && !options.embroidery_available);
 
     let price = Number(product.base_price) || 0;
     const fabric = fabrics.find(f => fabricKey(f.fabric) === fabricKey(fabric_type));
@@ -158,25 +175,35 @@ router.post('/', async (req, res) => {
     } else {
       return res.status(400).json({ error: 'The selected fabric is not available for this garment' });
     }
-    if (customizations?.embroidery) {
-      price += Number(options.embroidery_cost) || DEFAULT_EMBROIDERY_COST;
-    }
+    const embroideryCost = wantsEmbroidery
+      ? (isDesign ? Number(options.embroidery_cost) || 0 : Number(options.embroidery_cost) || DEFAULT_EMBROIDERY_COST)
+      : 0;
+    price += embroideryCost;
+    const fabricExtra = fabric ? Number(fabric.additional_cost) || 0 : 0;
+
+    // Tailor design: the order goes straight to its tailor. Their pay is their price for the design
+    // plus the fabric and embroidery extras (they buy the cloth and do the embroidery).
+    const tailorFee = isDesign ? Math.round(((Number(product.tailor_fee) || 0) + fabricExtra + embroideryCost) * 100) / 100 : null;
+    const cleanCustomizations = { ...(customizations || {}), embroidery: wantsEmbroidery };
+    if (!wantsEmbroidery) delete cleanCustomizations.embroidery_details;
 
     const id = uuidv4();
     const orderNumber = `MTM-${Date.now().toString(36).toUpperCase()}${Math.random().toString(36).slice(2, 4).toUpperCase()}`;
-    const history = [historyEntry('pending', { user: user ? { ...user, role: 'customer' } : null }, 'Order placed')];
+    const history = [historyEntry('pending', { user: user ? { ...user, role: 'customer' } : null },
+      isDesign ? `Order placed for ${product.tailor_name}'s design` : 'Order placed')];
 
     await pool.query(
       `INSERT INTO custom_orders (id, order_number, user_id, customer_name, customer_email, customer_phone, customer_address,
          custom_product_id, garment_name, clothing_style, fabric_type, color, measurements, customizations, price,
-         status, history, created_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
+         status, history, created_by, assigned_tailor_id, assigned_tailor_name, tailor_fee)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)`,
       [
         id, orderNumber, user?.id || null, customer_name, customer_email, customer_phone,
         JSON.stringify(customer_address), product.id, product.name, product.style,
-        fabric ? fabric.fabric : fabric_type, color,
-        JSON.stringify(measurements), JSON.stringify(customizations || {}), price,
-        JSON.stringify(history), user?.email || customer_email
+        fabric ? fabric.fabric : fabric_type, chosenColor ? String(chosenColor.name || chosenColor) : color,
+        JSON.stringify(measurements), JSON.stringify(cleanCustomizations), price,
+        JSON.stringify(history), user?.email || customer_email,
+        isDesign ? product.tailor_id : null, isDesign ? product.tailor_name : null, tailorFee
       ]
     );
 
@@ -184,9 +211,16 @@ router.post('/', async (req, res) => {
     email.customOrderUpdate(created);
     notifyAdmins({
       title: `New made-to-measure order ${orderNumber}`,
-      body: `${customer_name} · ${product.name} · $${Number(price).toFixed(2)}`,
+      body: `${customer_name} · ${product.name}${isDesign ? ` (${product.tailor_name}'s design)` : ''} · $${Number(price).toFixed(2)}`,
       url: '/Admin?tab=custom_orders'
     });
+    if (isDesign) {
+      notify(product.tailor_id, {
+        title: 'New order for your design',
+        body: `${orderNumber} · ${product.name} in ${created.color}, ${created.fabric_type}. Kamistor will confirm it before you start — don't cut yet.`,
+        url: '/Atelier'
+      });
+    }
     res.json(created);
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -320,6 +354,12 @@ router.put('/:id/status', requireRole('tailor', 'admin'), async (req, res) => {
       extra.push('carrier = ?', 'tracking_number = ?', 'shipped_date = COALESCE(shipped_date, NOW())');
       values.push(carrier || null, tracking || null);
     }
+    const startsNow = status === 'assigned' && WAITING.includes(order.status) && order.assigned_tailor_id && req.user.role === 'admin';
+    if (startsNow) {
+      const [garments] = await pool.query('SELECT production_time_days FROM custom_products WHERE id = ?', [order.custom_product_id]);
+      const days = Number(garments[0]?.production_time_days) || 14;
+      extra.push('assigned_date = COALESCE(assigned_date, NOW())', `due_date = COALESCE(due_date, CURRENT_DATE + ${Math.min(120, Math.max(1, days))})`);
+    }
     if (status === 'delivered') extra.push('delivered_date = COALESCE(delivered_date, NOW())');
     // Approved at quality check: the tailor's work is done and counts towards this month's pay
     if (['ready_to_ship', 'shipped', 'delivered'].includes(status)) extra.push('completed_date = COALESCE(completed_date, NOW())');
@@ -332,12 +372,21 @@ router.put('/:id/status', requireRole('tailor', 'admin'), async (req, res) => {
     email.customOrderUpdate(updated);
 
     const garment = updated.garment_name || 'Garment';
+    if (startsNow) {
+      notify(updated.assigned_tailor_id, {
+        title: 'Confirmed — you can start',
+        body: `${updated.order_number} · ${garment} for ${updated.customer_name}${updated.due_date ? ` · due ${String(updated.due_date).slice(0, 10)}` : ''}`,
+        url: '/Atelier'
+      });
+    }
     if (req.user.role === 'tailor') {
       if (status === 'quality_check') {
         notifyAdmins({ title: 'Ready for quality check', body: `${updated.order_number} · ${garment} by ${updated.assigned_tailor_name}`, url: '/Admin?tab=custom_orders' });
       } else if (status === 'shipped') {
         notifyAdmins({ title: 'Shipped by tailor', body: `${updated.order_number} · ${updated.carrier} ${updated.tracking_number}`, url: '/Admin?tab=custom_orders' });
       }
+    } else if (status === 'cancelled' && updated.assigned_tailor_id && order.status !== 'cancelled') {
+      notify(updated.assigned_tailor_id, { title: 'Order cancelled', body: `${updated.order_number} · ${garment} was cancelled. Please don't work on it.`, url: '/Atelier' });
     } else if (updated.assigned_tailor_id && order.status === 'quality_check') {
       if (status === 'ready_to_ship') {
         notify(updated.assigned_tailor_id, {

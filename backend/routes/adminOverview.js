@@ -11,7 +11,7 @@ router.get('/attention', admin, async (req, res) => {
   try {
     const [
       toShip, unpaid, unpaidOld, customAction, applications, documents,
-      productsReview, reports, messages, reviews, outOfStock, lowStock
+      productsReview, reports, messages, reviews, outOfStock, lowStock, designsReview
     ] = await Promise.all([
       // Paid but not on its way yet
       count(`SELECT COUNT(*) AS n FROM orders WHERE payment_status = 'paid' AND status IN ('pending', 'confirmed', 'processing')`),
@@ -25,7 +25,9 @@ router.get('/attention', admin, async (req, res) => {
       count(`SELECT COUNT(*) AS n FROM contact_messages WHERE is_read = FALSE`),
       count(`SELECT COUNT(*) AS n FROM reviews WHERE status = 'pending'`),
       count(`SELECT COUNT(*) AS n FROM products WHERE COALESCE(approval_status, 'approved') = 'approved' AND COALESCE(stock, 0) <= 0`),
-      count(`SELECT COUNT(*) AS n FROM products WHERE COALESCE(approval_status, 'approved') = 'approved' AND stock > 0 AND stock <= ?`, [LOW_STOCK])
+      count(`SELECT COUNT(*) AS n FROM products WHERE COALESCE(approval_status, 'approved') = 'approved' AND stock > 0 AND stock <= ?`, [LOW_STOCK]),
+      // Tailor designs waiting for Kamistor to review them and set a price
+      count(`SELECT COUNT(*) AS n FROM custom_products WHERE tailor_id IS NOT NULL AND approval_status = 'pending'`)
     ]);
     res.json({
       orders_to_ship: toShip,
@@ -40,7 +42,8 @@ router.get('/attention', admin, async (req, res) => {
       reviews_pending: reviews,
       products_out_of_stock: outOfStock,
       products_low_stock: lowStock,
-      low_stock_level: LOW_STOCK
+      low_stock_level: LOW_STOCK,
+      designs_review: designsReview
     });
   } catch (error) {
     res.status(500).json({ error: error.message });

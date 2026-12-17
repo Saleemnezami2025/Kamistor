@@ -4,6 +4,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Badge } from "@/components/ui/badge";
 import { Sparkles, Sun, Snowflake, Calendar } from "lucide-react";
+import { DEFAULT_COLORS } from "@/lib/designs";
 
 export default function FabricColorSelector({ fabric, color, onFabricChange, onColorChange, selectedProduct }) {
   // Use fabrics from selectedProduct if available, otherwise use defaults
@@ -11,7 +12,8 @@ export default function FabricColorSelector({ fabric, color, onFabricChange, onC
     ? selectedProduct.available_fabrics.map(f => ({
         value: f.fabric.toLowerCase().replace(/\s+/g, '_'),
         name: f.fabric,
-        cost: f.additional_cost || 0,
+        cost: Number(f.additional_cost) || 0,
+        description: f.description,
         image: f.image,
         category: f.category,
         seasonality: f.seasonality,
@@ -31,20 +33,16 @@ export default function FabricColorSelector({ fabric, color, onFabricChange, onC
         { value: "boski", name: "Boski", description: "Shiny & elegant", cost: 30, dari: "بوسکی" }
       ];
 
-  const colors = [
-    { name: "White", hex: "#FFFFFF", border: true },
-    { name: "Cream", hex: "#FFFDD0" },
-    { name: "Black", hex: "#000000" },
-    { name: "Navy Blue", hex: "#000080" },
-    { name: "Royal Blue", hex: "#4169E1" },
-    { name: "Sky Blue", hex: "#87CEEB" },
-    { name: "Maroon", hex: "#800000" },
-    { name: "Dark Green", hex: "#006400" },
-    { name: "Brown", hex: "#8B4513" },
-    { name: "Grey", hex: "#808080" },
-    { name: "Beige", hex: "#F5F5DC" },
-    { name: "Gold", hex: "#FFD700" }
-  ];
+  // The garment's own colours when it lists them (tailor designs always do), otherwise the standard set
+  const isLight = (hex) => {
+    const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+    if (!m) return true;
+    const n = parseInt(m[1], 16);
+    return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) > 225;
+  };
+  const colors = (selectedProduct?.available_colors?.length ? selectedProduct.available_colors : DEFAULT_COLORS)
+    .map(c => (typeof c === 'string' ? { name: c, hex: '#CCCCCC' } : { name: c.name, hex: c.hex || '#CCCCCC' }))
+    .map(c => ({ ...c, border: isLight(c.hex) }));
 
   return (
     <div className="space-y-6">
@@ -124,6 +122,8 @@ export default function FabricColorSelector({ fabric, color, onFabricChange, onC
             {colors.map((c) => (
               <button
                 key={c.name}
+                type="button"
+                aria-pressed={color === c.name}
                 onClick={() => onColorChange(c.name)}
                 className={`flex flex-col items-center gap-2 p-3 rounded-lg border-2 transition-all ${
                   color === c.name ? 'border-pink-600 bg-pink-50' : 'border-gray-200 hover:border-pink-300'

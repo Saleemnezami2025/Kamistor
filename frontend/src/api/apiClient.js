@@ -83,6 +83,13 @@ export const auth = {
     if (response.data.token) localStorage.setItem('token', response.data.token);
     return response.data;
   },
+  // "Continue with Google": client_id is null until GOOGLE_CLIENT_ID is set on the server
+  googleConfig: async () => (await api.get('/auth/google/config')).data,
+  google: async (credential) => {
+    const response = await api.post('/auth/google', { credential });
+    if (response.data.token) localStorage.setItem('token', response.data.token);
+    return response.data;
+  },
   forgotPassword: async (email) => (await api.post('/auth/forgot-password', { email })).data,
   resetPassword: async (token, password) => (await api.post('/auth/reset-password', { token, password })).data,
   changePassword: async (currentPassword, newPassword) => {
@@ -340,7 +347,15 @@ export const customProducts = {
   delete: async (id) => {
     const response = await api.delete(`/custom-products/${id}`);
     return response.data;
-  }
+  },
+  // Admin: approve a tailor's design with the customer price, or send it back with a note
+  review: async (id, data) => (await api.put(`/custom-products/${id}/review`, data)).data,
+  // Tailor: their own designs
+  mine: async () => (await api.get('/custom-products/mine')).data,
+  createMine: async (data) => (await api.post('/custom-products/mine', data)).data,
+  updateMine: async (id, data) => (await api.put(`/custom-products/mine/${id}`, data)).data,
+  setMineActive: async (id, isActive) => (await api.put(`/custom-products/mine/${id}/active`, { is_active: isActive })).data,
+  removeMine: async (id) => (await api.delete(`/custom-products/mine/${id}`)).data
 };
 
 // Custom Orders

@@ -36,7 +36,7 @@ export const ADMIN_MENU = [
   { id: "reviews", label: "Reviews", icon: MessageSquare, badge: (a) => a.reviews_pending },
   { section: "Made to measure" },
   { id: "custom_orders", label: "Custom Orders", icon: Scissors, badge: (a) => a.custom_orders_action },
-  { id: "custom_products", label: "Garments & Fabrics", icon: Shirt },
+  { id: "custom_products", label: "Garments & Fabrics", icon: Shirt, badge: (a) => a.designs_review },
   { section: "Partners" },
   { id: "applications", label: "Applications", icon: UserPlus, badge: (a) => a.applications_waiting + a.documents_pending },
   { id: "staff", label: "Tailors & Staff", icon: UserCog },

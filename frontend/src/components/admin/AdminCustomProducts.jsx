@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Plus, Trash2, Upload, Loader2, Save, X } from "lucide-react";
 import { toast } from "sonner";
+import DesignReview from "./DesignReview";
 
 export default function AdminCustomProducts() {
   const [products, setProducts] = useState([]);
@@ -472,8 +473,23 @@ export default function AdminCustomProducts() {
         </Button>
       </div>
 
+      {products.some(p => p.is_tailor_design) && (
+        <section className="space-y-3">
+          <div>
+            <h3 className="text-lg font-semibold">Tailor designs</h3>
+            <p className="text-sm text-gray-600">
+              Designs your tailors added from the Atelier. Approve each one with the price customers pay — orders for it go straight to that tailor.
+            </p>
+          </div>
+          {products.filter(p => p.is_tailor_design).map(design => (
+            <DesignReview key={design.id} design={design} onChanged={loadProducts} />
+          ))}
+        </section>
+      )}
+
       <div className="grid gap-4">
-        {products.map((product) => (
+        {products.some(p => p.is_tailor_design) && <h3 className="text-lg font-semibold">Kamistor garments</h3>}
+        {products.filter(p => !p.is_tailor_design).map((product) => (
           <Card key={product.id}>
             <CardContent className="p-6">
               <div className="flex items-start justify-between">
@@ -501,7 +517,7 @@ export default function AdminCustomProducts() {
           </Card>
         ))}
 
-        {products.length === 0 && (
+        {products.filter(p => !p.is_tailor_design).length === 0 && (
           <Card>
             <CardContent className="text-center py-12">
               <p className="text-gray-500 mb-4">No custom products yet</p>

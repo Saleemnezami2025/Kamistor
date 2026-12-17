@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { auth } from '@/api/apiClient';
 import { createPageUrl } from '@/utils';
 import { toast } from 'sonner';
+import GoogleSignInButton from '@/components/GoogleSignInButton';
 
 export default function LoginModal({ isOpen, onClose }) {
   const [isLogin, setIsLogin] = useState(true);
@@ -156,6 +157,15 @@ export default function LoginModal({ isOpen, onClose }) {
           {isLogin ? 'Login to your account' : 'Sign up to get started'}
         </p>
       </div>
+
+      <GoogleSignInButton
+        mode={isLogin ? 'signin' : 'signup'}
+        onBusy={setLoading}
+        onSuccess={() => {
+          setFormData({ email: '', password: '', full_name: '' });
+          setTimeout(() => onClose(), 100);
+        }}
+      />
 
       {!isLogin && (
         <div>

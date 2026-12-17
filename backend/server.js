@@ -28,6 +28,7 @@ app.use(express.json());
 app.use('/api/auth/login', rateLimit({ windowMs: 15 * 60 * 1000, max: 10, key: (req) => `${req.ip}|${String(req.body?.login || req.body?.email || '').toLowerCase()}` }));
 app.use('/api/auth/login', rateLimit({ windowMs: 15 * 60 * 1000, max: 40 }));
 app.use('/api/auth/register', rateLimit({ windowMs: 60 * 60 * 1000, max: 10 }));
+app.use('/api/auth/google', rateLimit({ windowMs: 15 * 60 * 1000, max: 30 }));
 app.use(['/api/auth/forgot-password', '/api/auth/reset-password'], rateLimit({ windowMs: 60 * 60 * 1000, max: 8 }));
 // Only the public forms are limited — the admin reading the inbox is not
 app.post(['/api/messages/contact', '/api/messages/newsletter', '/api/messages/stock-alert', '/api/messages/report-listing'], rateLimit({ windowMs: 60 * 60 * 1000, max: 15 }));

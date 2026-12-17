@@ -1,7 +1,7 @@
 import React from "react";
 import { Check } from "lucide-react";
 
-// Step 1 of the made-to-measure flow: pick a garment from the admin-managed catalog.
+// Step 1 of the made-to-measure flow: pick a garment — Kamistor's own or a tailor's approved design.
 export default function StyleSelector({ selectedId, onSelect, products, loading }) {
   if (loading) {
     return (
@@ -52,6 +52,9 @@ export default function StyleSelector({ selectedId, onSelect, products, loading 
                 ) : (
                   <div className="flex h-full items-center justify-center font-display text-3xl text-ink-muted">{product.name}</div>
                 )}
+                {product.images?.length > 1 && (
+                  <span className="absolute bottom-3 left-3 bg-ink/75 px-2 py-0.5 text-[11px] font-semibold text-cream">{product.images.length} photos</span>
+                )}
                 {isSelected && (
                   <span className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-ink text-cream">
                     <Check className="h-4 w-4" aria-hidden="true" />
@@ -62,6 +65,9 @@ export default function StyleSelector({ selectedId, onSelect, products, loading 
                 <h3 className="font-display text-2xl leading-tight text-ink">{product.name}</h3>
                 <span className="shrink-0 text-sm text-ink-soft">from ${Number(product.base_price).toFixed(0)}</span>
               </div>
+              {product.is_tailor_design && product.maker_name && (
+                <p className="mt-1 text-sm font-medium text-rose-700">Designed &amp; made by {product.maker_name}</p>
+              )}
               {product.description && (
                 <p className="mt-1 text-sm leading-relaxed text-ink-muted line-clamp-2">{product.description}</p>
               )}

@@ -61,6 +61,7 @@ export default function AdminDashboard({ onOpen = () => {} }) {
     [a.applications_waiting, "partner applications to review", "applications"],
     [a.documents_pending, "partner documents to check", "applications"],
     [a.products_review, "seller products waiting for approval", "products"],
+    [a.designs_review, "tailor designs to review and price", "custom_products"],
     [a.reviews_pending, "customer reviews to approve", "reviews"],
     [a.listing_reports_open, "reported listings to look at", "sellers"],
     [a.products_out_of_stock, "products sold out", "products"],

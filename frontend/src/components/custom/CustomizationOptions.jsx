@@ -7,7 +7,8 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Scissors } from "lucide-react";
 
-export default function CustomizationOptions({ customizations, onChange }) {
+// embroidery: { available, cost } from the chosen garment (a tailor's design may not offer it)
+export default function CustomizationOptions({ customizations, onChange, embroidery = { available: true, cost: 15 } }) {
   const collarStyles = [
     "Band Collar (یخن بند)",
     "Mandarin Collar (یخن چینایی)",
@@ -79,6 +80,7 @@ export default function CustomizationOptions({ customizations, onChange }) {
         </div>
 
         {/* Embroidery */}
+        {embroidery.available && (
         <div className="flex items-center justify-between p-4 bg-pink-50 rounded-lg">
           <div className="flex-1">
             <Label htmlFor="embroidery" className="text-base font-semibold">
@@ -87,7 +89,7 @@ export default function CustomizationOptions({ customizations, onChange }) {
             <p className="text-sm text-gray-600 mt-1">
               Beautiful hand-embroidered designs
             </p>
-            <Badge variant="secondary" className="mt-2">+$15</Badge>
+            <Badge variant="secondary" className="mt-2">{Number(embroidery.cost) > 0 ? `+$${Number(embroidery.cost).toFixed(2)}` : 'Included'}</Badge>
           </div>
           <Switch
             id="embroidery"
@@ -95,9 +97,10 @@ export default function CustomizationOptions({ customizations, onChange }) {
             onCheckedChange={(checked) => handleChange("embroidery", checked)}
           />
         </div>
+        )}
 
         {/* Embroidery Details */}
-        {customizations?.embroidery && (
+        {embroidery.available && customizations?.embroidery && (
           <div className="space-y-2">
             <Label htmlFor="embroidery-details">Embroidery Details</Label>
             <Textarea

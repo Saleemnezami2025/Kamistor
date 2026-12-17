@@ -4,14 +4,16 @@ const isProd = process.env.NODE_ENV === 'production';
 
 // Content Security Policy for the website's HTML. 'wasm-unsafe-eval' is needed by the in-browser
 // fitting room (MediaPipe runs as WebAssembly); images come from our uploads and photo CDNs.
+// accounts.google.com/gsi is Google's own "Continue with Google" button and sign-in window.
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' 'wasm-unsafe-eval'",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style",
   "font-src 'self' https://fonts.gstatic.com",
   "img-src 'self' data: blob: https:",
   "media-src 'self' blob:",
-  "connect-src 'self'",
+  "connect-src 'self' https://accounts.google.com/gsi/",
+  "frame-src 'self' https://accounts.google.com/gsi/",
   "worker-src 'self' blob:",
   "frame-ancestors 'none'",
   "base-uri 'self'",
@@ -26,7 +28,8 @@ function securityHeaders(req, res, next) {
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     // Camera only for this site (fitting room photo); no microphone, location or payment APIs
     'Permissions-Policy': 'camera=(self), microphone=(), geolocation=(), payment=()',
-    'Cross-Origin-Opener-Policy': 'same-origin'
+    // allow-popups: the Google sign-in window has to report back to the page that opened it
+    'Cross-Origin-Opener-Policy': 'same-origin-allow-popups'
   });
   if (isProd && req.secure) res.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   // Pages of the website itself get the Content Security Policy
