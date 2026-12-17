@@ -19,7 +19,6 @@ import {
         Store,
         UserPlus,
         Wallet,
-        LayoutGrid,
         Activity,
         Inbox
       } from "lucide-react";
@@ -32,7 +31,6 @@ export const ADMIN_MENU = [
   { id: "messages", label: "Messages", icon: Inbox, badge: (a) => a.messages_unread },
   { id: "products", label: "Products", icon: Package, badge: (a) => a.products_review },
   { id: "categories", label: "Categories", icon: Tag },
-  { id: "homepage", label: "Homepage", icon: LayoutGrid },
   { id: "reviews", label: "Reviews", icon: MessageSquare, badge: (a) => a.reviews_pending },
   { section: "Made to measure" },
   { id: "custom_orders", label: "Custom Orders", icon: Scissors, badge: (a) => a.custom_orders_action },

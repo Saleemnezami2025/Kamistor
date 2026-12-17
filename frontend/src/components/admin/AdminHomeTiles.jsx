@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, ImagePlus, Loader2, Plus, Trash2, Eye, EyeOff, LayoutGrid } from "lucide-react";
+import { ArrowDown, ArrowUp, ImagePlus, Loader2, Plus, Trash2, Eye, EyeOff, LayoutGrid, Pencil, Tag } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,9 @@ import { Category } from "@/api/entities";
 import { UploadFile } from "@/api/integrations";
 import CategoryCircle from "../CategoryCircle";
 
-// Admin -> Homepage: the round "Shop by category" photos on the home page.
+// The round "Shop by category" photos on the home page, shown inside Admin -> Categories.
+// Circles that belong to a category are switched on in the category itself and follow its name,
+// photo and address; here they can only be put in order. Special links (Made to Measure…) are edited here.
 const EXTRA_LINKS = [
   { label: "Made to Measure", link: "/CustomClothing" },
   { label: "All clothing", link: "/shop" }
@@ -133,7 +135,31 @@ function TileEditor({ tile, linkOptions, first, last, onSaved, onMove, onRemove 
   );
 }
 
-export default function AdminHomeTiles() {
+// A circle that comes from a category: order it here, edit it in the category
+function CategoryTileRow({ tile, first, last, onMove, onEdit, onRemove }) {
+  const hidden = tile.category_active === false;
+  return (
+    <div className={`flex flex-wrap items-center gap-4 rounded-xl border p-3 sm:p-4 ${hidden ? "border-dashed border-gray-300 bg-gray-50" : "border-gray-200 bg-white"}`}>
+      <div className={`w-[84px] shrink-0 ${hidden ? "opacity-50" : ""}`}><CategoryCircle image={tile.image} alt={tile.alt} name="" hint="" /></div>
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold text-gray-900">{tile.name}</p>
+        <p className="mt-0.5 flex flex-wrap items-center gap-1 text-sm text-gray-600">
+          <Tag className="h-3.5 w-3.5" aria-hidden="true" /> Category: {tile.category_name} · opens {tile.link}
+          {tile.label && <span className="text-gray-500">· homepage label “{tile.label}”</span>}
+        </p>
+        {hidden && <p className="mt-1 text-xs font-medium text-amber-700">Not showing — the category is switched off</p>}
+      </div>
+      <div className="flex items-center gap-1">
+        <Button type="button" variant="ghost" size="icon" onClick={() => onMove(-1)} disabled={first} aria-label={`Move ${tile.name} earlier`}><ArrowUp className="h-4 w-4" /></Button>
+        <Button type="button" variant="ghost" size="icon" onClick={() => onMove(1)} disabled={last} aria-label={`Move ${tile.name} later`}><ArrowDown className="h-4 w-4" /></Button>
+        <Button type="button" variant="outline" size="sm" onClick={onEdit}><Pencil className="mr-1.5 h-3.5 w-3.5" /> Edit category</Button>
+        <Button type="button" variant="ghost" size="sm" onClick={onRemove} className="text-red-600 hover:bg-red-50 hover:text-red-700">Take off homepage</Button>
+      </div>
+    </div>
+  );
+}
+
+export default function AdminHomeTiles({ embedded = false, onEditCategory, refreshKey = 0, onChanged }) {
   const [tiles, setTiles] = useState(null);
   const [adding, setAdding] = useState(false);
   const [categories, setCategories] = useState([]);
@@ -142,7 +168,7 @@ export default function AdminHomeTiles() {
   useEffect(() => {
     load();
     Category.list().then(setCategories).catch(() => {});
-  }, [load]);
+  }, [load, refreshKey]);
 
   // Every category page, plus a few other useful pages
   const linkOptions = useMemo(() => {
@@ -171,27 +197,34 @@ export default function AdminHomeTiles() {
   const remove = async (tile) => {
     if (!confirm(`Remove "${tile.name}" from the home page?`)) return;
     try {
-      await homeTiles.remove(tile.id);
-      toast.success("Removed");
+      if (tile.from_category) await Category.setHomepage(tile.category_id, { show_on_home: false });
+      else await homeTiles.remove(tile.id);
+      toast.success("Removed from the home page");
       load();
+      onChanged?.();
     } catch {
       toast.error("Couldn't remove it");
     }
   };
 
-  const shown = (tiles || []).filter(t => t.is_active !== false);
+  const shown = (tiles || []).filter(t => t.is_active !== false && t.category_active !== false && t.image);
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900">Homepage</h1>
-        <p className="mt-1 text-gray-600">Change the round category photos on the home page.</p>
-      </div>
+      {!embedded && (
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">Homepage</h1>
+          <p className="mt-1 text-gray-600">Change the round category photos on the home page.</p>
+        </div>
+      )}
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2"><LayoutGrid className="h-5 w-5" /> Shop by category — preview</CardTitle>
-          <CardDescription>This is how the row looks on the home page. Six circles fill the row on a computer; on phones visitors swipe sideways.</CardDescription>
+          <CardTitle className="flex items-center gap-2"><LayoutGrid className="h-5 w-5" /> Homepage circles</CardTitle>
+          <CardDescription>
+            This is how the “Shop by category” row looks on the home page. To add a category, switch on <strong>Show on homepage</strong> in the category below.
+            Six circles fill the row on a computer; on phones visitors swipe sideways.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           {tiles === null ? (
@@ -212,7 +245,17 @@ export default function AdminHomeTiles() {
 
       {tiles !== null && (
         <div className="space-y-4">
-          {tiles.map((t, i) => (
+          {tiles.map((t, i) => t.from_category ? (
+            <CategoryTileRow
+              key={t.id}
+              tile={t}
+              first={i === 0}
+              last={i === tiles.length - 1}
+              onMove={(dir) => move(i, dir)}
+              onEdit={() => onEditCategory?.(t.category_id)}
+              onRemove={() => remove(t)}
+            />
+          ) : (
             <TileEditor
               key={t.id}
               tile={t}
@@ -236,7 +279,7 @@ export default function AdminHomeTiles() {
             />
           ) : (
             <Button type="button" variant="outline" onClick={() => setAdding(true)} className="w-full border-dashed py-6">
-              <Plus className="mr-2 h-4 w-4" /> Add a circle
+              <Plus className="mr-2 h-4 w-4" /> Add a special link (a page that isn't a category, e.g. Made to Measure)
             </Button>
           )}
         </div>

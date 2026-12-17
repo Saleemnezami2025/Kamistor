@@ -13,8 +13,14 @@ const toBool = (value, fallback) => {
 const parseCategory = (c) => ({
   ...c,
   is_active: Boolean(c.is_active),
-  sort_order: Number(c.sort_order) || 0
+  sort_order: Number(c.sort_order) || 0,
+  // Homepage circle for this category (see routes/homeTiles.js)
+  show_on_home: Boolean(c.home_tile_id) && Boolean(c.home_active),
+  home_label: c.home_label || '',
+  home_alt: c.home_alt || ''
 });
+const WITH_HOME = `SELECT c.*, t.id AS home_tile_id, t.is_active AS home_active, t.name AS home_label, t.alt AS home_alt
+  FROM categories c LEFT JOIN home_tiles t ON t.category_id = c.id`;
 
 // Pulls the editable fields out of a JSON or multipart body
 const readCategoryBody = (req) => {
@@ -42,7 +48,7 @@ const readCategoryBody = (req) => {
 // Get all categories
 router.get('/', async (req, res) => {
   try {
-    const [categories] = await pool.query('SELECT * FROM categories ORDER BY sort_order ASC, name ASC');
+    const [categories] = await pool.query(`${WITH_HOME} ORDER BY c.sort_order ASC, c.name ASC`);
     res.json(categories.map(parseCategory));
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -52,7 +58,7 @@ router.get('/', async (req, res) => {
 // Get single category
 router.get('/:id', async (req, res) => {
   try {
-    const [categories] = await pool.query('SELECT * FROM categories WHERE id = ? OR slug = ?', [req.params.id, req.params.id]);
+    const [categories] = await pool.query(`${WITH_HOME} WHERE c.id = ? OR c.slug = ?`, [req.params.id, req.params.id]);
 
     if (categories.length === 0) {
       return res.status(404).json({ error: 'Category not found' });
@@ -172,9 +178,38 @@ router.put('/:id', admin, uploadImages.single('image'), async (req, res) => {
   }
 });
 
-// Delete category (admin only)
+// Show a category on the homepage (or take it off): { show_on_home, home_label, home_alt }
+router.put('/:id/homepage', admin, async (req, res) => {
+  try {
+    const [[cat]] = await pool.query('SELECT id, name, image, is_active FROM categories WHERE id = ?', [req.params.id]);
+    if (!cat) return res.status(404).json({ error: 'Category not found' });
+    const show = toBool(req.body?.show_on_home, false);
+    if (!show) {
+      await pool.query('DELETE FROM home_tiles WHERE category_id = ?', [cat.id]);
+      return res.json({ message: 'Removed from the homepage' });
+    }
+    if (!cat.image) return res.status(400).json({ error: 'Add a photo to the category first — the homepage circle uses it' });
+    const label = String(req.body?.home_label ?? '').trim().slice(0, 80);
+    const alt = String(req.body?.home_alt ?? '').trim().slice(0, 200) || null;
+    const [[tile]] = await pool.query('SELECT id FROM home_tiles WHERE category_id = ?', [cat.id]);
+    if (tile) {
+      await pool.query('UPDATE home_tiles SET name = ?, alt = ?, is_active = TRUE, updated_date = NOW() WHERE id = ?',
+        [label && label.toLowerCase() !== cat.name.toLowerCase() ? label : null, alt, tile.id]);
+    } else {
+      const [[last]] = await pool.query('SELECT COALESCE(MAX(position), -1) + 1 AS next FROM home_tiles');
+      await pool.query('INSERT INTO home_tiles (id, position, name, alt, is_active, category_id) VALUES (?, ?, ?, ?, TRUE, ?)',
+        [uuidv4(), last.next, label && label.toLowerCase() !== cat.name.toLowerCase() ? label : null, alt, cat.id]);
+    }
+    res.json({ message: cat.is_active ? 'On the homepage' : 'Saved — it shows on the homepage once the category is active' });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Delete category (admin only) — its homepage circle goes with it
 router.delete('/:id', admin, async (req, res) => {
   try {
+    await pool.query('DELETE FROM home_tiles WHERE category_id = ?', [req.params.id]);
     await pool.query('DELETE FROM categories WHERE id = ?', [req.params.id]);
     res.json({ message: 'Category deleted' });
   } catch (error) {

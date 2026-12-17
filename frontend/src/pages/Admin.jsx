@@ -20,7 +20,6 @@ import AdminReviews from '../components/admin/AdminReviews';
 import AdminApplications from '../components/admin/AdminApplications';
 import AdminSellers from '../components/admin/AdminSellers';
 import AdminPayouts from '../components/admin/AdminPayouts';
-import AdminHomeTiles from '../components/admin/AdminHomeTiles';
 import AdminVisitors from '../components/admin/AdminVisitors';
 import AdminMessages from '../components/admin/AdminMessages';
 import { Loader2, ShieldAlert } from 'lucide-react';
@@ -32,7 +31,9 @@ export default function Admin() {
   const [loading, setLoading] = useState(true);
   const location = useLocation();
   // Sections open from links too (e.g. a notification to /Admin?tab=applications)
-  const tabFromUrl = new URLSearchParams(location.search).get('tab');
+  // The old "Homepage" section is now part of Categories
+  const rawTab = new URLSearchParams(location.search).get('tab');
+  const tabFromUrl = rawTab === 'homepage' ? 'categories' : rawTab;
   const activeTab = ADMIN_MENU.some(i => i.id === tabFromUrl) ? tabFromUrl : 'dashboard';
   const setActiveTab = (tab) => navigate(tab === 'dashboard' ? '/Admin' : `/Admin?tab=${tab}`);
 
@@ -71,7 +72,6 @@ export default function Admin() {
       case 'messages': return <AdminMessages />;
       case 'products': return <AdminProducts />;
       case 'categories': return <AdminCategories />;
-      case 'homepage': return <AdminHomeTiles />;
       case 'visitors': return <AdminVisitors />;
       case 'orders': return <AdminOrders />;
       case 'custom_orders': return <AdminCustomOrders />;

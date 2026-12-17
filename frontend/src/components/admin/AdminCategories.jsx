@@ -10,6 +10,8 @@ import { PlusCircle, Edit, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { Toaster } from '@/components/ui/sonner';
 import { UploadFile } from '@/api/integrations';
+import { Switch } from '@/components/ui/switch';
+import AdminHomeTiles from './AdminHomeTiles';
 
 export default function AdminCategories() {
   const [categories, setCategories] = useState([]);
@@ -18,6 +20,9 @@ export default function AdminCategories() {
   const [editingCategory, setEditingCategory] = useState(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const fileInputRef = useRef(null);
+  const formRef = useRef(null);
+  // Bumped after a category changes, so the homepage circles section reloads
+  const [circlesKey, setCirclesKey] = useState(0);
 
   const [formState, setFormState] = useState({
     name: '',
@@ -27,6 +32,9 @@ export default function AdminCategories() {
     image: '',
     sort_order: 0,
     is_active: true,
+    show_on_home: false,
+    home_label: '',
+    home_alt: '',
   });
 
   const [productCounts, setProductCounts] = useState({});
@@ -91,7 +99,8 @@ export default function AdminCategories() {
 
   const resetForm = () => {
     setFormState({
-      name: '', slug: '', parent_category: '', description: '', image: '', sort_order: 0, is_active: true
+      name: '', slug: '', parent_category: '', description: '', image: '', sort_order: 0, is_active: true,
+      show_on_home: false, home_label: '', home_alt: ''
     });
     setEditingCategory(null);
     setIsFormOpen(false);
@@ -100,21 +109,32 @@ export default function AdminCategories() {
   const handleCreateOrUpdate = async (e) => {
     e.preventDefault();
     
+    const { show_on_home, home_label, home_alt, ...category } = formState;
     const dataToSave = {
-      ...formState,
+      ...category,
       sort_order: Number(formState.sort_order),
       category_type: formState.parent_category ? 'subcategory' : 'main'
     };
+    if (show_on_home && !formState.image) {
+      toast.error('Add a photo to show this category on the homepage');
+      return;
+    }
 
     try {
+      let id = editingCategory?.id;
       if (editingCategory) {
-        await Category.update(editingCategory.id, dataToSave);
-        toast.success('Category updated successfully!');
+        await Category.update(id, dataToSave);
       } else {
-        await Category.create(dataToSave);
-        toast.success('Category created successfully!');
+        id = (await Category.create(dataToSave)).id;
       }
+      // One place: the same save puts the category on (or takes it off) the homepage
+      const homeChanged = editingCategory
+        ? show_on_home !== editingCategory.show_on_home || home_label !== (editingCategory.home_label || '') || home_alt !== (editingCategory.home_alt || '')
+        : show_on_home;
+      if (id && homeChanged) await Category.setHomepage(id, { show_on_home, home_label, home_alt });
+      toast.success(editingCategory ? 'Category saved' : (show_on_home ? 'Category created and added to the homepage' : 'Category created'));
       loadCategories();
+      setCirclesKey(k => k + 1);
       resetForm();
     } catch (error) {
       toast.error(error.response?.data?.error || "Couldn't save the category");
@@ -131,8 +151,29 @@ export default function AdminCategories() {
       image: category.image || '',
       sort_order: category.sort_order || 0,
       is_active: category.is_active,
+      show_on_home: Boolean(category.show_on_home),
+      home_label: category.home_label || '',
+      home_alt: category.home_alt || '',
     });
     setIsFormOpen(true);
+    setTimeout(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+  };
+
+  // Quick switch in the list
+  const toggleHomepage = async (category) => {
+    if (!category.show_on_home && !category.image) {
+      toast.error(`Add a photo to “${category.name}” first — edit the category and upload one`);
+      handleEdit(category);
+      return;
+    }
+    try {
+      await Category.setHomepage(category.id, { show_on_home: !category.show_on_home, home_label: category.home_label, home_alt: category.home_alt });
+      toast.success(category.show_on_home ? `${category.name} taken off the homepage` : `${category.name} is on the homepage`);
+      loadCategories();
+      setCirclesKey(k => k + 1);
+    } catch (error) {
+      toast.error(error.response?.data?.error || "Couldn't change the homepage");
+    }
   };
 
   const handleDelete = async (id) => {
@@ -145,6 +186,7 @@ export default function AdminCategories() {
         await Category.delete(id);
         toast.success('Category deleted.');
         loadCategories();
+        setCirclesKey(k => k + 1);
       } catch (error) {
         toast.error(error.response?.data?.error || "Couldn't delete the category");
       }
@@ -157,14 +199,27 @@ export default function AdminCategories() {
     <div className="space-y-6">
       <Toaster position="top-center" richColors />
       <div className="flex justify-between items-center">
-        <h1 className="text-2xl font-bold">Category Management</h1>
+        <div>
+          <h1 className="text-2xl font-bold">Categories</h1>
+          <p className="mt-1 max-w-2xl text-sm text-gray-600">
+            Everything for a category in one place: it appears in the site menu, gets its own shop page, can be picked when you add clothes,
+            and — with <strong>Show on homepage</strong> switched on — appears in the homepage circles.
+          </p>
+        </div>
         <Button onClick={() => { resetForm(); setIsFormOpen(true); }}>
           <PlusCircle className="mr-2 h-4 w-4" /> Add New Category
         </Button>
       </div>
 
+      <AdminHomeTiles
+        embedded
+        refreshKey={circlesKey}
+        onChanged={loadCategories}
+        onEditCategory={(id) => { const c = categories.find(x => x.id === id); if (c) handleEdit(c); }}
+      />
+
       {isFormOpen && (
-        <Card>
+        <Card ref={formRef}>
           <CardHeader>
             <CardTitle>{editingCategory ? 'Edit Category' : 'Create New Category'}</CardTitle>
           </CardHeader>
@@ -199,7 +254,7 @@ export default function AdminCategories() {
                     ))}
                   </SelectContent>
                 </Select>
-                <p className="text-xs text-gray-500">Women, Men or Kids for a type of clothing (e.g. Suits). The homepage circles are set in Admin → Homepage.</p>
+                <p className="text-xs text-gray-500">Women, Men or Kids for a type of clothing (e.g. Suits). It then shows in that menu and in the product form.</p>
               </div>
 
               <div className="space-y-2">
@@ -213,7 +268,7 @@ export default function AdminCategories() {
               </div>
               
               <div className="md:col-span-2 space-y-2">
-                <label>Category Image</label>
+                <label>Photo <span className="text-xs text-gray-500">(used for the homepage circle — square works best, face in the top half)</span></label>
                 <div className="flex items-center gap-4">
                   {formState.image && (
                     <img src={formState.image} alt="Category preview" className="w-20 h-20 rounded-md object-cover border" />
@@ -242,6 +297,31 @@ export default function AdminCategories() {
                 )}
               </div>
               
+              <div className="md:col-span-2 rounded-lg border border-rose-200 bg-rose-50/40 p-4 space-y-3">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <label htmlFor="show_on_home" className="font-semibold">Show on homepage</label>
+                    <p className="text-xs text-gray-600">Adds this category to the “Shop by category” circles. Its name, photo and link stay in step with this category.</p>
+                  </div>
+                  <Switch id="show_on_home" checked={formState.show_on_home} onCheckedChange={(v) => setFormState(prev => ({ ...prev, show_on_home: v }))} />
+                </div>
+                {formState.show_on_home && (
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <div className="space-y-1">
+                      <label className="text-sm">Name on the homepage <span className="text-xs text-gray-500">(optional)</span></label>
+                      <Input value={formState.home_label} maxLength={80} onChange={(e) => setFormState(prev => ({ ...prev, home_label: e.target.value }))}
+                        placeholder={formState.parent_category ? `e.g. ${formState.parent_category === 'men' ? "Men's" : formState.parent_category === 'kids' ? "Kids'" : "Women's"} ${formState.name || 'Suits'}` : formState.name || 'Uses the category name'} />
+                      <p className="text-xs text-gray-500">Leave empty to use “{formState.name || 'the category name'}”.</p>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-sm">Photo description <span className="text-xs text-gray-500">(for blind visitors and Google)</span></label>
+                      <Input value={formState.home_alt} maxLength={200} onChange={(e) => setFormState(prev => ({ ...prev, home_alt: e.target.value }))} placeholder="e.g. Woman in a navy printed suit" />
+                    </div>
+                    {!formState.image && <p className="md:col-span-2 text-sm font-medium text-amber-700">Upload a photo above — the homepage circle needs one.</p>}
+                  </div>
+                )}
+              </div>
+
               <div className="md:col-span-2 flex items-center space-x-2">
                   <input type="checkbox" id="is_active" name="is_active" checked={formState.is_active} onChange={(e) => setFormState({...formState, is_active: e.target.checked})} />
                   <label htmlFor="is_active">Category is Active</label>
@@ -264,18 +344,25 @@ export default function AdminCategories() {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead className="w-16">Photo</TableHead>
                 <TableHead>Name</TableHead>
-                <TableHead>Slug</TableHead>
+                <TableHead>Web address</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead>Homepage</TableHead>
                 <TableHead>Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading ? (
-                <TableRow><TableCell colSpan="4">Loading categories...</TableCell></TableRow>
+                <TableRow><TableCell colSpan="6">Loading categories...</TableCell></TableRow>
               ) : (
                 categories.map(category => (
                   <TableRow key={category.id}>
+                    <TableCell>
+                      {category.image
+                        ? <img src={category.image} alt="" className="h-11 w-11 rounded-full border object-cover" />
+                        : <span className="flex h-11 w-11 items-center justify-center rounded-full border border-dashed text-[10px] text-gray-400">No photo</span>}
+                    </TableCell>
                     <TableCell>
                       {category.parent_category && (
                         <Badge variant="outline" className="mr-2 capitalize">
@@ -289,6 +376,12 @@ export default function AdminCategories() {
                       <Badge variant={category.is_active ? 'default' : 'secondary'}>
                         {category.is_active ? 'Active' : 'Inactive'}
                       </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <Switch checked={category.show_on_home} onCheckedChange={() => toggleHomepage(category)} aria-label={`Show ${category.name} on the homepage`} />
+                        <span className="text-xs text-gray-600">{category.show_on_home ? (category.home_label ? `“${category.home_label}”` : 'On') : 'Off'}</span>
+                      </div>
                     </TableCell>
                     <TableCell className="space-x-2">
                       <Button variant="outline" size="sm" onClick={() => handleEdit(category)}>

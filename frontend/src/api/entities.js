@@ -186,6 +186,9 @@ export const Category = {
   update: async (id, data) => {
     return await api.categories.update(id, data);
   },
+  setHomepage: async (id, data) => {
+    return await api.categories.setHomepage(id, data);
+  },
   delete: async (id) => {
     return await api.categories.delete(id);
   }

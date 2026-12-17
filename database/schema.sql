@@ -745,3 +745,21 @@ ALTER TABLE custom_products ADD COLUMN IF NOT EXISTS approval_status VARCHAR(20)
 ALTER TABLE custom_products ADD COLUMN IF NOT EXISTS review_note TEXT;
 ALTER TABLE custom_products ADD COLUMN IF NOT EXISTS images JSONB;
 CREATE INDEX IF NOT EXISTS custom_products_tailor_idx ON custom_products (tailor_id);
+
+-- Homepage circles come from Categories: a circle with category_id takes its name, photo and link
+-- from that category (name here is only an optional homepage label). Circles without category_id
+-- are special links such as Made to Measure.
+ALTER TABLE home_tiles ADD COLUMN IF NOT EXISTS category_id VARCHAR(36);
+ALTER TABLE home_tiles ALTER COLUMN name DROP NOT NULL;
+ALTER TABLE home_tiles ALTER COLUMN link DROP NOT NULL;
+ALTER TABLE home_tiles ALTER COLUMN image DROP NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS home_tiles_category_idx ON home_tiles (category_id) WHERE category_id IS NOT NULL;
+-- Link existing circles to the category they open, and give that category the circle's photo
+UPDATE home_tiles t SET category_id = c.id
+  FROM categories c
+ WHERE t.category_id IS NULL
+   AND t.link = CASE WHEN c.parent_category IS NULL THEN '/' || c.slug ELSE '/' || c.parent_category || '/' || c.slug END
+   AND NOT EXISTS (SELECT 1 FROM home_tiles x WHERE x.category_id = c.id);
+UPDATE categories c SET image = t.image FROM home_tiles t WHERE t.category_id = c.id AND COALESCE(c.image, '') = '' AND t.image IS NOT NULL;
+-- A label the same as the category name isn't needed: the circle follows the category's name
+UPDATE home_tiles t SET name = NULL FROM categories c WHERE t.category_id = c.id AND LOWER(TRIM(t.name)) = LOWER(TRIM(c.name));

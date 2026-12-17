@@ -229,6 +229,8 @@ export const categories = {
     const response = await api.put(`/categories/${id}`, data);
     return response.data;
   },
+  // Show this category as a homepage circle: { show_on_home, home_label, home_alt }
+  setHomepage: async (id, data) => (await api.put(`/categories/${id}/homepage`, data)).data,
   delete: async (id) => {
     const response = await api.delete(`/categories/${id}`);
     return response.data;
