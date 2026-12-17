@@ -247,6 +247,20 @@ export default function LoginModal({ isOpen, onClose }) {
         </button>
       </div>
 
+      {/* Tailors and sellers apply separately (photo ID check), then work from their own app */}
+      <div className="rounded-lg border border-gray-200 p-4 text-center">
+        <p className="text-sm font-semibold text-gray-900">Are you a tailor or a seller?</p>
+        <div className="mt-2 flex flex-wrap justify-center gap-2">
+          <a href="/Join" onClick={onClose} className="rounded-full border border-pink-600 px-4 py-1.5 text-sm font-semibold text-pink-700 hover:bg-pink-50">Sign up as a tailor</a>
+          <a href="/Join?type=seller" onClick={onClose} className="rounded-full border border-gray-300 px-4 py-1.5 text-sm font-semibold text-gray-800 hover:bg-gray-50">Sell on Kamistor</a>
+        </div>
+        {isLogin && (
+          <p className="mt-2 text-xs text-gray-500">
+            Already approved? Tailors sign in at <a href="/Atelier" onClick={onClose} className="font-semibold text-pink-700 underline">the Atelier</a>, sellers at the <a href="/Seller" onClick={onClose} className="font-semibold text-pink-700 underline">Seller Centre</a>.
+          </p>
+        )}
+      </div>
+
       {!isLogin && (
         <div className="mt-6 p-4 bg-pink-50 rounded-lg border border-pink-200">
           <div className="flex items-center justify-center gap-2 text-pink-700 mb-2">

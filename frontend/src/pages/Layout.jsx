@@ -319,6 +319,7 @@ export default function Layout({ children, currentPageName }) {
                 <Link to={createPageUrl("TrackOrder")} className="block">Track an order</Link>
                 <button type="button" onClick={() => { setMobileMenuOpen(false); setShowAIHelper(true); }} className="block">Take the style quiz</button>
                 <Link to={createPageUrl("ContactUs")} className="block">Contact us</Link>
+                <Link to="/Join" className="block">Sign up as a tailor</Link>
               </div>
             </nav>
           </div>
