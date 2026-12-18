@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
+import { validateGuestCart, writeGuestCart } from "@/lib/cart";
+import { toast } from "sonner";
 import { Link, useNavigate } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { CartItem } from "@/api/entities";
@@ -46,27 +48,34 @@ export default function CartPage() {
       }
 
       let items = [];
-      
+      let removed = 0;
+
       if (currentUser) {
         items = await CartItem.filter({ user_email: currentUser.email });
       } else {
-        const guestCart = JSON.parse(localStorage.getItem('guestCart') || '[]');
-        items = guestCart;
+        // The browser bag is checked first: products deleted or hidden since they were added drop out
+        ({ items, removed } = await validateGuestCart());
       }
-      
-      setCartItems(items);
 
-      if (items.length > 0) {
-        const productIds = [...new Set(items.map(item => item.product_id))];
-        const fetchedProducts = await Promise.all(
-          productIds.map(id => Product.get(id))
-        );
-        const productsMap = fetchedProducts.reduce((acc, p) => {
-          acc[p.id] = p;
-          return acc;
-        }, {});
-        setProducts(productsMap);
+      // One missing product must never empty the whole bag: look each one up separately
+      const productIds = [...new Set(items.map(item => item.product_id))];
+      const results = await Promise.allSettled(productIds.map(id => Product.get(id)));
+      const productsMap = {};
+      results.forEach(r => { if (r.status === 'fulfilled' && r.value?.id) productsMap[r.value.id] = r.value; });
+      const missing = items.filter(item => !productsMap[item.product_id]);
+      if (missing.length) {
+        removed += missing.length;
+        items = items.filter(item => productsMap[item.product_id]);
+        if (currentUser) await Promise.allSettled(missing.map(item => CartItem.delete(item.id)));
+        else writeGuestCart(items);
       }
+      if (removed > 0) {
+        toast.info(`${removed} ${removed === 1 ? 'item was' : 'items were'} removed from your bag because ${removed === 1 ? "it's" : "they're"} no longer available.`);
+        window.dispatchEvent(new Event('cart-updated'));
+      }
+
+      setProducts(productsMap);
+      setCartItems(items);
     } catch (error) {
       console.error("Error loading cart:", error);
       setCartItems([]);

@@ -213,7 +213,7 @@ export default function Shop() {
     <div className="min-h-screen bg-cream">
       <Seo
         title={!searchTerm && page?.title ? page.title : `${displayTitle} | Kamistor Sacramento`}
-        description={!searchTerm && page?.description ? page.description : `Shop ${displayTitle.toLowerCase()} at Kamistor, a Sacramento, California clothing store. ${copy.blurb} Free US shipping over $50.`}
+        description={!searchTerm && page?.description ? page.description : `Shop ${displayTitle.toLowerCase()} at Kamistor, a Sacramento, California clothing store. ${copy.blurb} Free US shipping over $150.`}
         path={seoPath}
         noindex={Boolean(searchTerm)}
         jsonLd={!searchTerm && pageFaqs.length ? faqJsonLd(pageFaqs) : undefined}

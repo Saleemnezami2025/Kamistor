@@ -71,7 +71,7 @@ export default function Home() {
     <>
       <Seo
         title="Kamistor | Clothing Store in Sacramento — Women, Men, Kids & Made to Measure"
-        description="Kamistor is a Sacramento, California clothing store for women, men and kids, with traditional Afghan and Pakistani wear and made-to-measure shalwar kameez. Free US shipping over $50."
+        description="Kamistor is a Sacramento, California clothing store for women, men and kids, with traditional Afghan and Pakistani wear and made-to-measure shalwar kameez. Free US shipping over $150."
         path="/"
         jsonLd={faqJsonLd(HOME_FAQS)}
       />

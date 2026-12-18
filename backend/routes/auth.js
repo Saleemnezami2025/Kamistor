@@ -11,6 +11,7 @@ const QRCode = require('qrcode');
 const { verifyTotp, newTotpSecret, encryptText, decryptText, sha256 } = require('../utils/crypto');
 const emailService = require('../utils/email');
 const { recordLogin } = require('../utils/visitors');
+const { LANGS } = require('../utils/partnerMessages');
 
 // Compared against when an account doesn't exist, so failed sign-ins all take the same time
 const DUMMY_HASH = bcrypt.hashSync(crypto.randomBytes(16).toString('hex'), 10);
@@ -303,10 +304,22 @@ router.post('/2fa/disable', requireRole('admin'), async (req, res) => {
 });
 
 // Get current user
+// Keep a signed-in person signed in: a fresh token each time the app opens, so tailors and sellers
+// are only signed out when they choose to (or change their password, or are blocked).
+router.post('/refresh', auth, async (req, res) => {
+  try {
+    const [rows] = await pool.query('SELECT * FROM users WHERE id = ?', [req.user.id]);
+    if (!rows[0]) return res.status(401).json({ error: 'Please sign in again' });
+    res.json(signIn(rows[0]));
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 router.get('/me', auth, async (req, res) => {
   try {
     const [users] = await pool.query(
-      'SELECT id, email, username, full_name, role, is_active, phone, profile_photo, birthday, store_credit, email_preferences FROM users WHERE id = ?',
+      'SELECT id, email, username, full_name, role, is_active, phone, profile_photo, birthday, store_credit, email_preferences, language FROM users WHERE id = ?',
       [req.user.id]
     );
     
@@ -380,7 +393,7 @@ router.put('/users/:id', requireRole('admin'), async (req, res) => {
 // Update current user
 router.put('/me', auth, async (req, res) => {
   try {
-    const { full_name, profile_photo, birthday, email_preferences } = req.body;
+    const { full_name, profile_photo, birthday, email_preferences, language } = req.body;
     
     // Build update query dynamically based on provided fields
     const updates = [];
@@ -401,6 +414,12 @@ router.put('/me', auth, async (req, res) => {
     if (email_preferences !== undefined) {
       updates.push('email_preferences = ?');
       values.push(JSON.stringify(email_preferences));
+    }
+    // App language (tailor app: English, Dari, Pashto, Urdu); also used for their notifications
+    if (language !== undefined) {
+      if (!LANGS.includes(language)) return res.status(400).json({ error: 'Unknown language' });
+      updates.push('language = ?');
+      values.push(language);
     }
     
     if (updates.length === 0) {

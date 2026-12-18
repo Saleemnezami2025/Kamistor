@@ -14,24 +14,22 @@ import NotificationBell from "../components/partner/NotificationBell";
 import DocumentsPanel from "../components/partner/DocumentsPanel";
 import TailorDesigns from "../components/partner/TailorDesigns";
 import MonthlyStatement, { money } from "../components/partner/MonthlyStatement";
+import { PartnerI18n, usePartnerT, LanguagePicker } from "@/lib/i18n/partner";
 
 const QUEUES = [
   // Orders for the tailor's own designs arrive here first; Kamistor confirms payment before work starts
-  { key: 'new', label: 'New', statuses: ['pending', 'confirmed'] },
-  { key: 'todo', label: 'To start', statuses: ['assigned'] },
-  { key: 'progress', label: 'Sewing', statuses: ['cutting', 'stitching', 'finishing', 'quality_check'] },
-  { key: 'ship', label: 'To ship', statuses: ['ready_to_ship'] },
-  { key: 'done', label: 'Sent', statuses: ['shipped', 'delivered'] }
+  { key: 'new', statuses: ['pending', 'confirmed'] },
+  { key: 'todo', statuses: ['assigned'] },
+  { key: 'progress', statuses: ['cutting', 'stitching', 'finishing', 'quality_check'] },
+  { key: 'ship', statuses: ['ready_to_ship'] },
+  { key: 'done', statuses: ['shipped', 'delivered'] }
 ];
 
-const TABS = [['orders', 'Orders'], ['designs', 'My designs'], ['earnings', 'My pay'], ['documents', 'Documents']];
+const TABS = ['orders', 'designs', 'earnings', 'documents'];
 // Measured on the finished garment for the Fit Promise quality check
-const QC_FIELDS = [
-  { key: 'qad_height', label: 'Kameez length' },
-  { key: 'baghal_chest', label: 'Chest' },
-  { key: 'asteen_sleeve', label: 'Sleeve' }
-];
+const QC_FIELDS = ['qad_height', 'baghal_chest', 'asteen_sleeve'];
 const CARRIERS = ['USPS', 'UPS', 'FedEx', 'DHL', 'Hand delivered'];
+const stageName = (t, status) => t(`stage.${status}`);
 
 const PRODUCTION_STAGES = STAGES.filter(s => ['assigned', 'cutting', 'stitching', 'finishing', 'quality_check', 'ready_to_ship', 'shipped'].includes(s.key));
 
@@ -47,6 +45,8 @@ export default function Atelier() {
       return;
     }
     try {
+      // A fresh sign-in each time the app opens: tailors stay signed in until they sign out
+      await auth.refresh().catch(() => {});
       const me = await User.me();
       setUser(['tailor', 'admin'].includes(me.role) ? me : null);
     } catch (error) {
@@ -64,6 +64,7 @@ export default function Atelier() {
   }, []);
 
   return (
+    <PartnerI18n user={user}>
     <div className="min-h-screen bg-cream text-ink">
       <Seo title="Atelier | Kamistor" description="Kamistor tailor workroom." path="/Atelier" noindex />
       {checking ? (
@@ -74,10 +75,12 @@ export default function Atelier() {
         <StaffLogin onSignedIn={checkUser} />
       )}
     </div>
+    </PartnerI18n>
   );
 }
 
 function StaffLogin({ onSignedIn }) {
+  const { t } = usePartnerT();
   const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -91,12 +94,12 @@ function StaffLogin({ onSignedIn }) {
       const result = await auth.login({ login: login.trim(), password });
       if (!['tailor', 'admin'].includes(result.user?.role)) {
         localStorage.removeItem('token');
-        setError("This account doesn't have workroom access.");
+        setError(t('login.noAccess'));
         return;
       }
       onSignedIn();
     } catch (err) {
-      setError(err.response?.data?.error === 'Invalid credentials' ? "Wrong username or password." : (err.response?.data?.error || "Couldn't sign in. Try again."));
+      setError(err.response?.data?.error === 'Invalid credentials' ? t('login.wrong') : (err.response?.data?.error || t('login.failed')));
     } finally {
       setBusy(false);
     }
@@ -105,11 +108,14 @@ function StaffLogin({ onSignedIn }) {
   return (
     <main className="flex min-h-screen items-center justify-center px-4">
       <form onSubmit={submit} className="w-full max-w-sm">
-        <p className="eyebrow">Kamistor</p>
+        <div className="flex items-start justify-between gap-3">
+          <p className="eyebrow">Kamistor</p>
+          <LanguagePicker />
+        </div>
         <h1 className="mt-2 font-display text-5xl">Atelier</h1>
-        <p className="mt-2 text-sm text-ink-muted">The tailor app. Sign in with your email or username.</p>
+        <p className="mt-2 text-sm text-ink-muted">{t('login.tagline')}</p>
 
-        <label htmlFor="login" className="mt-8 block text-sm font-medium">Username or email</label>
+        <label htmlFor="login" className="mt-8 block text-sm font-medium">{t('login.user')}</label>
         <input
           id="login"
           value={login}
@@ -119,7 +125,7 @@ function StaffLogin({ onSignedIn }) {
           required
           className="mt-2 h-12 w-full border border-ink/20 bg-white px-4 text-base focus:border-ink focus:outline-none"
         />
-        <label htmlFor="password" className="mt-5 block text-sm font-medium">Password</label>
+        <label htmlFor="password" className="mt-5 block text-sm font-medium">{t('login.password')}</label>
         <input
           id="password"
           type="password"
@@ -130,12 +136,13 @@ function StaffLogin({ onSignedIn }) {
           className="mt-2 h-12 w-full border border-ink/20 bg-white px-4 text-base focus:border-ink focus:outline-none"
         />
         {error && <p role="alert" className="mt-4 text-sm text-rose-600">{error}</p>}
-        <Link to="/ResetPassword" className="mt-3 inline-block text-sm text-ink-soft underline underline-offset-4">Forgot password?</Link>
+        <Link to="/ResetPassword" className="mt-3 inline-block text-sm text-ink-soft underline underline-offset-4">{t('login.forgot')}</Link>
         <button type="submit" disabled={busy} className="btn-ink mt-8 w-full disabled:opacity-60">
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : "Sign in"}
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : t('login.submit')}
         </button>
+        <p className="mt-3 text-center text-xs text-ink-muted">{t('login.stay')}</p>
         <p className="mt-8 text-center text-sm text-ink-soft">
-          Are you a tailor? <Link to={createPageUrl("Join?type=tailor")} className="font-semibold text-rose-700 underline underline-offset-4">Apply to sew for Kamistor</Link>
+          {t('login.apply')} <Link to={createPageUrl("Join?type=tailor")} className="font-semibold text-rose-700 underline underline-offset-4">{t('login.applyLink')}</Link>
         </p>
       </form>
     </main>
@@ -143,11 +150,12 @@ function StaffLogin({ onSignedIn }) {
 }
 
 function Workroom({ user, onSignOut }) {
+  const { t } = usePartnerT();
   const location = useLocation();
   const navigate = useNavigate();
   const app = usePortalApp("/atelier.webmanifest");
   const params = new URLSearchParams(location.search);
-  const tab = TABS.some(([k]) => k === params.get('tab')) ? params.get('tab') : 'orders';
+  const tab = TABS.includes(params.get('tab')) ? params.get('tab') : 'orders';
   const setTab = (key) => navigate(key === 'orders' ? '/Atelier' : `/Atelier?tab=${key}`, { replace: true });
 
   const [orders, setOrders] = useState([]);
@@ -172,11 +180,11 @@ function Workroom({ user, onSignOut }) {
         onSignOut();
         return;
       }
-      toast.error("Couldn't load your orders.");
+      toast.error(t('orders.loadFail'));
     } finally {
       setLoading(false);
     }
-  }, [onSignOut]);
+  }, [onSignOut, t]);
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
@@ -205,18 +213,19 @@ function Workroom({ user, onSignOut }) {
             <span className="hidden text-sm text-ink-muted sm:inline">{user.full_name}</span>
           </div>
           <div className="flex items-center">
-            <button type="button" onClick={load} className="p-3 text-ink-soft hover:text-ink" aria-label="Refresh orders">
+            <LanguagePicker className="me-1" />
+            <button type="button" onClick={load} className="p-3 text-ink-soft hover:text-ink" aria-label={t('head.refresh')}>
               <RefreshCw className="h-5 w-5" />
             </button>
             <NotificationBell onNavigate={goTo} />
-            <button type="button" onClick={onSignOut} className="flex items-center gap-2 p-3 text-sm text-ink-soft hover:text-ink" aria-label="Sign out">
-              <LogOut className="h-5 w-5" aria-hidden="true" /> <span className="hidden sm:inline">Sign out</span>
+            <button type="button" onClick={() => window.confirm(t('head.signOutConfirm')) && onSignOut()} className="flex items-center gap-2 p-3 text-sm text-ink-soft hover:text-ink" aria-label={t('head.signOut')}>
+              <LogOut className="h-5 w-5 rtl:-scale-x-100" aria-hidden="true" /> <span className="hidden sm:inline">{t('head.signOut')}</span>
             </button>
           </div>
         </div>
         {!open && (
           <nav className="mx-auto flex max-w-5xl gap-6 px-4" aria-label="Atelier sections">
-            {TABS.map(([key, label]) => (
+            {TABS.map((key) => (
               <button
                 key={key}
                 type="button"
@@ -224,7 +233,7 @@ function Workroom({ user, onSignOut }) {
                 aria-current={tab === key ? 'page' : undefined}
                 className={`border-b-2 pb-3 text-sm font-semibold ${tab === key ? 'border-ink text-ink' : 'border-transparent text-ink-muted'}`}
               >
-                {label}
+                {t(`tab.${key}`)}
               </button>
             ))}
           </nav>
@@ -254,16 +263,16 @@ function Workroom({ user, onSignOut }) {
                   className={`px-1 py-4 text-center transition-colors ${queue === q.key ? 'bg-ink text-cream' : 'bg-white text-ink hover:bg-cream-deep'}`}
                 >
                   <span className="block font-display text-3xl tabular-nums leading-none">{counts[q.key]}</span>
-                  <span className="mt-1 block text-[11px] font-semibold uppercase tracking-[0.12em]">{q.label}</span>
+                  <span className="mt-1 block text-[11px] font-semibold uppercase tracking-[0.12em] rtl:tracking-normal">{t(`q.${q.key}`)}</span>
                 </button>
               ))}
             </div>
 
             {loading ? (
-              <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin" aria-label="Loading" /></div>
+              <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin" aria-label={t('loading')} /></div>
             ) : visible.length === 0 ? (
               <p className="py-20 text-center text-ink-muted">
-                {queue === 'new' ? "No new orders. When a customer orders one of your designs it shows here first, while Kamistor confirms it." : queue === 'todo' ? "Nothing new to start. New orders appear here — and on your phone — when they're assigned to you." : "No orders here."}
+                {queue === 'new' ? t('empty.new') : queue === 'todo' ? t('empty.todo') : t('empty.other')}
               </p>
             ) : (
               <ul className="mt-6 divide-y divide-ink/10 border-y border-ink/10">
@@ -278,15 +287,16 @@ function Workroom({ user, onSignOut }) {
 }
 
 function TailorPay() {
+  const { t: tr, date } = usePartnerT();
   const [data, setData] = useState(null);
-  useEffect(() => { customOrders.earnings().then(setData).catch(() => toast.error("Couldn't load your pay.")); }, []);
+  useEffect(() => { customOrders.earnings().then(setData).catch(() => toast.error(tr('pay.loadFail'))); }, [tr]);
   if (!data) return <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin" aria-label="Loading" /></div>;
   const t = data.totals;
   const stats = [
-    ['Made this month', t.made_this_month],
-    ['Earned this month', money(t.this_month)],
-    ['Garments made', t.garments_made],
-    ['Waiting to be paid', money(t.balance)]
+    [tr('pay.madeMonth'), t.made_this_month],
+    [tr('pay.earnedMonth'), money(t.this_month)],
+    [tr('pay.garmentsMade'), t.garments_made],
+    [tr('pay.waiting'), money(t.balance)]
   ];
   return (
     <div className="pt-6">
@@ -298,20 +308,20 @@ function TailorPay() {
           </div>
         ))}
       </dl>
-      <p className="mt-3 text-sm text-ink-soft">A garment counts once Kamistor approves it at quality check. You're paid for each month after it ends.</p>
+      <p className="mt-3 text-sm text-ink-soft">{tr('pay.note')}</p>
 
-      <h2 className="mt-8 text-xs font-semibold uppercase tracking-[0.2em] text-ink-muted">By month</h2>
+      <h2 className="mt-8 text-xs font-semibold uppercase tracking-[0.2em] text-ink-muted rtl:tracking-normal">{tr('pay.byMonth')}</h2>
       <MonthlyStatement months={data.months} countLabel="garments" />
 
-      <h2 className="mt-8 text-xs font-semibold uppercase tracking-[0.2em] text-ink-muted">Garments</h2>
+      <h2 className="mt-8 text-xs font-semibold uppercase tracking-[0.2em] text-ink-muted rtl:tracking-normal">{tr('pay.garments')}</h2>
       <ul className="mt-3 divide-y divide-ink/10 border-y border-ink/10 bg-white">
-        {data.lines.length === 0 && <li className="px-4 py-6 text-center text-sm text-ink-muted">No garments yet.</li>}
+        {data.lines.length === 0 && <li className="px-4 py-6 text-center text-sm text-ink-muted">{tr('pay.noGarments')}</li>}
         {data.lines.map(l => (
           <li key={l.order_id} className="flex items-center justify-between gap-4 px-4 py-3">
             <span className="min-w-0">
               <span className="block truncate font-medium">{l.garment_name}</span>
               <span className="text-xs text-ink-muted">
-                {l.order_number} · {l.completed_date ? `approved ${new Date(l.completed_date).toLocaleDateString()}` : stageOf(l.status).label}
+                {l.order_number} · {l.completed_date ? tr('pay.approvedOn', { date: date(l.completed_date, { year: 'numeric', month: 'short', day: 'numeric' }) }) : stageName(tr, l.status)}
               </span>
             </span>
             <span className={`tabular-nums ${l.counts ? 'font-semibold' : 'text-ink-muted'}`}>{money(l.fee)}</span>
@@ -322,38 +332,40 @@ function TailorPay() {
   );
 }
 
-function DueLabel({ date }) {
-  const days = daysUntil(date);
-  if (days === null) return <span className="text-ink-muted">No due date</span>;
-  const label = new Date(date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-  if (days < 0) return <span className="font-semibold text-rose-600">Overdue · {label}</span>;
-  if (days <= 2) return <span className="font-semibold text-gold">Due {days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`}</span>;
-  return <span className="text-ink-soft">Due {label}</span>;
+function DueLabel({ date: due }) {
+  const { t, date } = usePartnerT();
+  const days = daysUntil(due);
+  if (days === null) return <span className="text-ink-muted">{t('due.none')}</span>;
+  const label = date(due);
+  if (days < 0) return <span className="font-semibold text-rose-600">{t('due.overdue', { date: label })}</span>;
+  if (days <= 2) return <span className="font-semibold text-gold">{days === 0 ? t('due.today') : days === 1 ? t('due.tomorrow') : t('due.inDays', { n: days })}</span>;
+  return <span className="text-ink-soft">{t('due.on', { date: label })}</span>;
 }
 
 function OrderRow({ order, onOpen }) {
+  const { t } = usePartnerT();
   return (
     <li>
-      <button type="button" onClick={onOpen} className="flex w-full items-center gap-4 py-5 text-left hover:bg-white/60">
+      <button type="button" onClick={onOpen} className="flex w-full items-center gap-4 py-5 text-start hover:bg-white/60">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-x-3">
             <span className="font-display text-2xl leading-tight">{order.garment_name || humanize(order.clothing_style)}</span>
             <span className="text-xs tabular-nums text-ink-muted">{order.order_number}</span>
           </div>
           <p className="mt-1 text-sm text-ink-soft capitalize">
-            {humanize(order.fabric_type)} · {order.color} · for {order.ship_to?.name || order.customer_first_name}
+            {humanize(order.fabric_type)} · {order.color} · {t('row.for', { name: order.ship_to?.name || order.customer_first_name })}
           </p>
           <p className="mt-1 text-sm">
             {order.awaiting_confirmation
-              ? <span className="font-semibold text-amber-700">Waiting for Kamistor to confirm — don't cut yet</span>
+              ? <span className="font-semibold text-amber-700">{t('row.waitConfirm')}</span>
               : order.status === 'ready_to_ship'
-              ? <span className="font-semibold text-emerald-700">Approved — ship to {order.ship_to?.city}</span>
+              ? <span className="font-semibold text-emerald-700">{t('row.approvedShip', { city: order.ship_to?.city || '' })}</span>
               : <DueLabel date={order.due_date} />}
             {order.tailor_fee > 0 && <span className="text-ink-muted"> · {money(order.tailor_fee)}</span>}
           </p>
         </div>
-        <span className="shrink-0 border border-ink/20 px-3 py-1 text-xs font-semibold uppercase tracking-[0.12em]">
-          {stageOf(order.status).label}
+        <span className="shrink-0 border border-ink/20 px-3 py-1 text-xs font-semibold uppercase tracking-[0.12em] rtl:tracking-normal">
+          {stageName(t, order.status)}
         </span>
       </button>
     </li>
@@ -361,11 +373,12 @@ function OrderRow({ order, onOpen }) {
 }
 
 function ShipTo({ to }) {
+  const { t } = usePartnerT();
   if (!to) return null;
   const lines = [to.street, to.apartment || to.address2, [to.city, to.state, to.zip || to.zipCode || to.postal_code].filter(Boolean).join(', '), to.country].filter(Boolean);
   return (
     <section className="mt-8" aria-labelledby="ship-heading">
-      <h2 id="ship-heading" className="text-xs font-semibold uppercase tracking-[0.2em] text-ink-muted">Customer · deliver to</h2>
+      <h2 id="ship-heading" className="text-xs font-semibold uppercase tracking-[0.2em] text-ink-muted rtl:tracking-normal">{t('sheet.deliverTo')}</h2>
       <div className="mt-3 border border-ink/15 bg-white px-4 py-4">
         <p className="text-lg font-semibold">{to.name}</p>
         <p className="mt-1 flex items-start gap-2 text-ink-soft">
@@ -373,7 +386,7 @@ function ShipTo({ to }) {
           <span>{lines.map(l => <span key={l} className="block">{l}</span>)}</span>
         </p>
         {to.phone && (
-          <a href={`tel:${to.phone}`} className="mt-2 flex items-center gap-2 text-rose-700 print:text-ink">
+          <a href={`tel:${to.phone}`} dir="ltr" className="mt-2 flex items-center gap-2 text-rose-700 print:text-ink">
             <Phone className="h-4 w-4" aria-hidden="true" /> {to.phone}
           </a>
         )}
@@ -383,6 +396,7 @@ function ShipTo({ to }) {
 }
 
 function PhotoPicker({ photos, setPhotos }) {
+  const { t } = usePartnerT();
   const [busy, setBusy] = useState(false);
   const input = useRef(null);
   const add = async (files) => {
@@ -393,7 +407,7 @@ function PhotoPicker({ photos, setPhotos }) {
         setPhotos(p => [...p, url]);
       }
     } catch (error) {
-      toast.error(error.response?.data?.error || "Photo upload failed");
+      toast.error(error.response?.data?.error || t('photo.fail'));
     } finally {
       setBusy(false);
       if (input.current) input.current.value = '';
@@ -404,8 +418,8 @@ function PhotoPicker({ photos, setPhotos }) {
       <div className="flex flex-wrap gap-2">
         {photos.map(url => (
           <div key={url} className="relative h-24 w-20">
-            <img src={url} alt="Finished garment" className="h-full w-full border border-ink/15 object-cover" />
-            <button type="button" onClick={() => setPhotos(p => p.filter(x => x !== url))} className="absolute -right-2 -top-2 rounded-full bg-ink p-1 text-cream" aria-label="Remove photo">
+            <img src={url} alt={t('photo.finished')} className="h-full w-full border border-ink/15 object-cover" />
+            <button type="button" onClick={() => setPhotos(p => p.filter(x => x !== url))} className="absolute -end-2 -top-2 rounded-full bg-ink p-1 text-cream" aria-label={t('photo.remove')}>
               <X className="h-3 w-3" />
             </button>
           </div>
@@ -413,7 +427,7 @@ function PhotoPicker({ photos, setPhotos }) {
         {photos.length < 6 && (
           <button type="button" onClick={() => input.current?.click()} disabled={busy} className="flex h-24 w-20 flex-col items-center justify-center gap-1 border border-dashed border-ink/30 bg-white text-xs text-ink-soft">
             {busy ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : <Camera className="h-5 w-5" aria-hidden="true" />}
-            Add photo
+            {t('photo.add')}
           </button>
         )}
       </div>
@@ -423,11 +437,12 @@ function PhotoPicker({ photos, setPhotos }) {
 }
 
 function OrderSheet({ order, onBack, onUpdated }) {
+  const { t } = usePartnerT();
   const [notes, setNotes] = useState(order.production_notes || "");
   const [busy, setBusy] = useState(false);
   const [photos, setPhotos] = useState([]);
   const [finished, setFinished] = useState({});
-  const qcReady = photos.length > 0 && QC_FIELDS.every(f => Number(finished[f.key]) > 0);
+  const qcReady = photos.length > 0 && QC_FIELDS.every(k => Number(finished[k]) > 0);
   const [carrier, setCarrier] = useState("USPS");
   const [tracking, setTracking] = useState("");
   const next = TAILOR_NEXT[order.status];
@@ -439,9 +454,9 @@ function OrderSheet({ order, onBack, onUpdated }) {
     try {
       const updated = await customOrders.setStatus(order.id, to, undefined, extra);
       onUpdated(updated);
-      toast.success(to === 'quality_check' ? 'Sent to Kamistor for quality check' : to === 'shipped' ? 'Marked as shipped — the customer has been emailed' : `Moved to ${stageOf(to).label.toLowerCase()}`);
+      toast.success(to === 'quality_check' ? t('toast.qc') : to === 'shipped' ? t('toast.shipped') : t('toast.moved', { stage: stageName(t, to) }));
     } catch (error) {
-      toast.error(error.response?.data?.error || "Couldn't update the order.");
+      toast.error(error.response?.data?.error || t('toast.updateFail'));
     } finally {
       setBusy(false);
     }
@@ -451,27 +466,27 @@ function OrderSheet({ order, onBack, onUpdated }) {
     try {
       await CustomOrder.saveNotes(order.id, notes);
       onUpdated({ ...order, production_notes: notes });
-      toast.success("Notes saved");
+      toast.success(t('sheet.notesSaved'));
     } catch (error) {
-      toast.error("Couldn't save notes.");
+      toast.error(t('sheet.notesFail'));
     }
   };
 
   const c = order.customizations || {};
   const details = [
-    ['Collar', c.collar_style],
-    ['Sleeves', c.sleeve_style],
-    ['Embroidery', c.embroidery ? (c.embroidery_details || 'Yes') : null],
+    [t('sheet.collar'), c.collar_style],
+    [t('sheet.sleeves'), c.sleeve_style],
+    [t('sheet.embroidery'), c.embroidery ? (c.embroidery_details || t('sheet.yes')) : null],
   ].filter(([, v]) => v);
 
   return (
     <article className="pt-6">
       <div className="flex items-center justify-between print:hidden">
         <button type="button" onClick={onBack} className="flex items-center gap-2 py-2 text-sm text-ink-soft hover:text-ink">
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> All orders
+          <ArrowLeft className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" /> {t('sheet.back')}
         </button>
         <button type="button" onClick={() => window.print()} className="flex items-center gap-2 py-2 text-sm text-ink-soft hover:text-ink">
-          <Printer className="h-4 w-4" aria-hidden="true" /> Print sheet
+          <Printer className="h-4 w-4" aria-hidden="true" /> {t('sheet.print')}
         </button>
       </div>
 
@@ -479,39 +494,38 @@ function OrderSheet({ order, onBack, onUpdated }) {
         <p className="text-xs tabular-nums text-ink-muted">{order.order_number}</p>
         <h1 className="mt-1 font-display text-4xl leading-tight sm:text-5xl">{order.garment_name || humanize(order.clothing_style)}</h1>
         <p className="mt-2 text-ink-soft capitalize">{humanize(order.fabric_type)} · {order.color}</p>
-        <p className="mt-1 text-sm"><DueLabel date={order.due_date} />{order.tailor_fee > 0 && <span className="text-ink-soft"> · Your pay {money(order.tailor_fee)}</span>}</p>
+        <p className="mt-1 text-sm"><DueLabel date={order.due_date} />{order.tailor_fee > 0 && <span className="text-ink-soft"> · {t('sheet.yourPay', { amount: money(order.tailor_fee) })}</span>}</p>
       </header>
 
       {order.awaiting_confirmation && (
-        <p className="mt-5 border-l-4 border-amber-500 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          <strong>New order for your design.</strong> Kamistor is checking the measurements and payment with the customer.
-          Please don't cut the cloth yet — you'll get a message when it's confirmed, with the delivery address and due date.
+        <p className="mt-5 border-s-4 border-amber-500 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <strong>{t('sheet.newDesignTitle')}</strong> {t('sheet.newDesignText')}
         </p>
       )}
       {order.status === 'cancelled' && (
-        <p className="mt-5 border-l-4 border-rose-500 bg-rose-50 px-4 py-3 text-sm text-rose-900"><strong>Cancelled.</strong> Please don't work on this order.</p>
+        <p className="mt-5 border-s-4 border-rose-500 bg-rose-50 px-4 py-3 text-sm text-rose-900"><strong>{t('sheet.cancelledTitle')}</strong> {t('sheet.cancelledText')}</p>
       )}
 
-      <ol className="mt-5 flex gap-1 print:hidden" aria-label="Progress">
+      <ol className="mt-5 flex gap-1 print:hidden" aria-label={t('sheet.progress')}>
         {PRODUCTION_STAGES.map((s) => {
           const i = stageIndex(s.key);
           return (
             <li key={s.key} className="flex-1">
               <span className={`block h-1.5 ${i <= current ? 'bg-ink' : 'bg-ink/15'}`} />
-              <span className={`mt-2 hidden text-[11px] font-medium uppercase tracking-wide sm:block ${i === current ? 'text-ink' : 'text-ink-muted'}`}>{s.label}</span>
+              <span className={`mt-2 hidden text-[11px] font-medium uppercase tracking-wide rtl:tracking-normal sm:block ${i === current ? 'text-ink' : 'text-ink-muted'}`}>{stageName(t, s.key)}</span>
             </li>
           );
         })}
       </ol>
-      <p className="mt-2 text-sm font-semibold sm:hidden">{stageOf(order.status).label}</p>
+      <p className="mt-2 text-sm font-semibold sm:hidden">{stageName(t, order.status)}</p>
 
       <section className="mt-8" aria-labelledby="measurements-heading">
-        <h2 id="measurements-heading" className="text-xs font-semibold uppercase tracking-[0.2em] text-ink-muted">Measurements ({unit})</h2>
+        <h2 id="measurements-heading" className="text-xs font-semibold uppercase tracking-[0.2em] text-ink-muted rtl:tracking-normal">{t('sheet.measurements', { unit })}</h2>
         <dl className="mt-3 grid grid-cols-2 border-l border-t border-ink/15 sm:grid-cols-4">
           {MEASUREMENT_FIELDS.map(f => (
             <div key={f.key} className="border-b border-r border-ink/15 bg-white px-4 py-4">
-              <dt className="text-xs text-ink-muted">{f.label}</dt>
-              <dd className="mt-1 font-display text-4xl tabular-nums leading-none">
+              <dt className="text-xs text-ink-muted">{t(`m.${f.key}`)}</dt>
+              <dd className="mt-1 font-display text-4xl tabular-nums leading-none" dir="ltr">
                 {order.measurements?.[f.key] ?? <span className="text-xl text-ink-muted">—</span>}
               </dd>
             </div>
@@ -521,20 +535,20 @@ function OrderSheet({ order, onBack, onUpdated }) {
 
       {(details.length > 0 || c.special_instructions) && (
         <section className="mt-8">
-          <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-ink-muted">Design</h2>
+          <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-ink-muted rtl:tracking-normal">{t('sheet.design')}</h2>
           {details.length > 0 && (
             <dl className="mt-3 divide-y divide-ink/10 border-y border-ink/10">
               {details.map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-4 py-3">
                   <dt className="text-ink-soft">{k}</dt>
-                  <dd className="text-right font-medium capitalize">{humanize(v)}</dd>
+                  <dd className="text-end font-medium capitalize">{humanize(v)}</dd>
                 </div>
               ))}
             </dl>
           )}
           {c.special_instructions && (
-            <p className="mt-4 border-l-2 border-gold bg-white px-4 py-3 text-ink">
-              <span className="block text-xs font-semibold uppercase tracking-[0.15em] text-ink-muted">Customer note</span>
+            <p className="mt-4 border-s-2 border-gold bg-white px-4 py-3 text-ink">
+              <span className="block text-xs font-semibold uppercase tracking-[0.15em] text-ink-muted rtl:tracking-normal">{t('sheet.customerNote')}</span>
               {c.special_instructions}
             </p>
           )}
@@ -545,56 +559,57 @@ function OrderSheet({ order, onBack, onUpdated }) {
 
       {order.finished_photos?.length > 0 && (
         <section className="mt-8 print:hidden">
-          <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-ink-muted">Photos sent for quality check</h2>
+          <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-ink-muted rtl:tracking-normal">{t('sheet.qcPhotos')}</h2>
           <div className="mt-3 flex flex-wrap gap-2">
-            {order.finished_photos.map(url => <img key={url} src={url} alt="Finished garment" className="h-24 w-20 border border-ink/15 object-cover" />)}
+            {order.finished_photos.map(url => <img key={url} src={url} alt={t('photo.finished')} className="h-24 w-20 border border-ink/15 object-cover" />)}
           </div>
         </section>
       )}
 
       {['shipped', 'delivered'].includes(order.status) && order.tracking_number && (
         <p className="mt-8 flex items-center gap-2 border border-ink/10 bg-white px-4 py-3 text-sm">
-          <Truck className="h-4 w-4" aria-hidden="true" /> Sent by {order.carrier} · {order.tracking_number}
+          <Truck className="h-4 w-4" aria-hidden="true" /> {t('sheet.sentBy', { carrier: order.carrier, tracking: order.tracking_number })}
         </p>
       )}
 
       <section className="mt-8 print:hidden">
-        <label htmlFor="notes" className="text-xs font-semibold uppercase tracking-[0.2em] text-ink-muted">Workroom notes</label>
+        <label htmlFor="notes" className="text-xs font-semibold uppercase tracking-[0.2em] text-ink-muted rtl:tracking-normal">{t('sheet.notes')}</label>
         <Textarea
           id="notes"
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           rows={3}
-          placeholder="Fabric issues, questions for the manager…"
+          placeholder={t('sheet.notesPh')}
           className="mt-3 rounded-none border-ink/20 bg-white"
         />
         <button type="button" onClick={saveNotes} disabled={notes === (order.production_notes || "")} className="mt-2 text-sm font-medium text-ink underline underline-offset-4 disabled:text-ink-muted disabled:no-underline">
-          Save notes
+          {t('sheet.saveNotes')}
         </button>
       </section>
 
       {order.status === 'finishing' && (
         <section className="mt-8 print:hidden">
-          <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-ink-muted">Photos of the finished garment</h2>
-          <p className="mt-1 text-sm text-ink-soft">Front, back and any embroidery. Kamistor checks them before you ship.</p>
+          <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-ink-muted rtl:tracking-normal">{t('sheet.finishedPhotos')}</h2>
+          <p className="mt-1 text-sm text-ink-soft">{t('sheet.finishedPhotosHint')}</p>
           <div className="mt-3"><PhotoPicker photos={photos} setPhotos={setPhotos} /></div>
 
-          <h2 className="mt-8 text-xs font-semibold uppercase tracking-[0.2em] text-ink-muted">Measure the finished garment ({unit})</h2>
-          <p className="mt-1 text-sm text-ink-soft">Lay it flat and measure. Kamistor compares these with the order.</p>
+          <h2 className="mt-8 text-xs font-semibold uppercase tracking-[0.2em] text-ink-muted rtl:tracking-normal">{t('sheet.measureFinished', { unit })}</h2>
+          <p className="mt-1 text-sm text-ink-soft">{t('sheet.measureHint')}</p>
           <div className="mt-3 grid grid-cols-3 gap-2">
-            {QC_FIELDS.map(f => (
-              <label key={f.key} className="block text-sm">
-                <span className="block text-ink-soft">{f.label}</span>
+            {QC_FIELDS.map(k => (
+              <label key={k} className="block text-sm">
+                <span className="block text-ink-soft">{t(`qc.${k}`)}</span>
                 <input
                   type="number"
                   inputMode="decimal"
                   step="0.25"
                   min="0"
-                  value={finished[f.key] || ""}
-                  onChange={(e) => setFinished(m => ({ ...m, [f.key]: e.target.value }))}
+                  dir="ltr"
+                  value={finished[k] || ""}
+                  onChange={(e) => setFinished(m => ({ ...m, [k]: e.target.value }))}
                   className="mt-1 h-12 w-full border border-ink/20 bg-white px-3 text-base tabular-nums"
                 />
-                <span className="mt-0.5 block text-xs text-ink-muted">Ordered: {order.measurements?.[f.key] ?? '—'}</span>
+                <span className="mt-0.5 block text-xs text-ink-muted">{t('sheet.ordered', { v: order.measurements?.[k] ?? '—' })}</span>
               </label>
             ))}
           </div>
@@ -603,14 +618,14 @@ function OrderSheet({ order, onBack, onUpdated }) {
 
       {order.status === 'ready_to_ship' && (
         <section className="mt-8 border-2 border-emerald-600/40 bg-white p-4 print:hidden">
-          <h2 className="font-semibold text-emerald-800">Approved — post it to the customer</h2>
-          <p className="mt-1 text-sm text-ink-soft">Pack it carefully, send it to the address above, then enter the tracking number.</p>
-          <label htmlFor="carrier" className="mt-4 block text-sm font-medium">Carrier</label>
+          <h2 className="font-semibold text-emerald-800">{t('sheet.shipTitle')}</h2>
+          <p className="mt-1 text-sm text-ink-soft">{t('sheet.shipHint')}</p>
+          <label htmlFor="carrier" className="mt-4 block text-sm font-medium">{t('sheet.carrier')}</label>
           <select id="carrier" value={carrier} onChange={(e) => setCarrier(e.target.value)} className="mt-1 h-12 w-full border border-ink/20 bg-white px-3 text-base">
-            {CARRIERS.map(c => <option key={c}>{c}</option>)}
+            {CARRIERS.map(c => <option key={c} value={c}>{c === 'Hand delivered' ? t('sheet.handDelivered') : c}</option>)}
           </select>
-          <label htmlFor="tracking" className="mt-3 block text-sm font-medium">Tracking number</label>
-          <input id="tracking" value={tracking} onChange={(e) => setTracking(e.target.value)} autoCapitalize="characters" className="mt-1 h-12 w-full border border-ink/20 bg-white px-3 text-base" />
+          <label htmlFor="tracking" className="mt-3 block text-sm font-medium">{t('sheet.tracking')}</label>
+          <input id="tracking" dir="ltr" value={tracking} onChange={(e) => setTracking(e.target.value)} autoCapitalize="characters" className="mt-1 h-12 w-full border border-ink/20 bg-white px-3 text-base" />
         </section>
       )}
 
@@ -619,7 +634,7 @@ function OrderSheet({ order, onBack, onUpdated }) {
           <div className="mx-auto max-w-5xl">
             {order.status === 'ready_to_ship' ? (
               <button type="button" onClick={() => advance('shipped', { carrier, tracking_number: tracking.trim() })} disabled={busy || !tracking.trim()} className="btn-ink h-14 w-full text-base disabled:opacity-60">
-                {busy ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : 'Shipped — tell the customer'}
+                {busy ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : t('sheet.shippedBtn')}
               </button>
             ) : (
               <button
@@ -628,14 +643,14 @@ function OrderSheet({ order, onBack, onUpdated }) {
                 disabled={busy || (next.to === 'quality_check' && !qcReady)}
                 className="btn-ink h-14 w-full text-base disabled:opacity-60"
               >
-                {busy ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : next.to === 'quality_check' && !qcReady ? 'Add a photo and the 3 measurements' : next.action}
+                {busy ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : next.to === 'quality_check' && !qcReady ? t('sheet.needQc') : t(`next.${order.status}`)}
               </button>
             )}
           </div>
         </div>
       ) : (
         <p className="mt-10 border border-ink/10 bg-white px-4 py-4 text-sm text-ink-soft print:hidden">
-          {order.status === 'quality_check' ? "Kamistor is checking your photos. You'll get a notification when it's approved to ship, or if it needs changes." : `This order is ${stageOf(order.status).label.toLowerCase()}.`}
+          {order.status === 'quality_check' ? t('sheet.waitingQc') : t('sheet.orderIs', { stage: stageName(t, order.status) })}
         </p>
       )}
     </article>

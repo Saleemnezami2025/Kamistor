@@ -66,7 +66,8 @@ router.get('/', async (req, res) => {
 // Admin: every circle, including hidden ones
 router.get('/all', admin, async (req, res) => {
   try {
-    const [rows] = await pool.query(`${TILE_SELECT} ORDER BY t.position, t.created_date`);
+    // A category switched off the homepage is kept (hidden) so it comes back in the same place
+    const [rows] = await pool.query(`${TILE_SELECT} WHERE t.category_id IS NULL OR t.is_active = TRUE ORDER BY t.position, t.created_date`);
     // Circles whose category was deleted are cleaned up here
     res.json(rows.filter(r => !r.category_id || r.category_name).map(r => ({ ...r, is_active: Boolean(r.is_active), from_category: Boolean(r.category_id) })));
   } catch (error) {

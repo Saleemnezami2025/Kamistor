@@ -8,6 +8,7 @@ import { CartItem, Wishlist, User, Category, NewsletterSubscription } from "@/ap
 import AIHelper from "../components/AIHelper";
 import LoginModal from "../components/LoginModal";
 import { useSections } from "@/lib/sections";
+import { validateGuestCart, mergeGuestCartIntoAccount, countItems } from "@/lib/cart";
 import EnhancedSearch from "../components/EnhancedSearch";
 import { WhatsAppButton } from "../components/Consultation";
 import { SITE, POLICIES } from "@/config/site";
@@ -54,15 +55,18 @@ export default function Layout({ children, currentPageName }) {
   const loadCounts = useCallback(async (currentUser) => {
     try {
       if (currentUser) {
+        // A bag started before signing in moves into the account (once)
+        await mergeGuestCartIntoAccount();
         const [cartItems, wishlistItems] = await Promise.all([
           CartItem.filter({ user_email: currentUser.email }),
           Wishlist.filter({ user_email: currentUser.email })
         ]);
-        setCartCount(cartItems.reduce((sum, item) => sum + item.quantity, 0));
+        setCartCount(countItems(cartItems));
         setWishlistCount(wishlistItems.length);
       } else {
-        const guestCart = JSON.parse(localStorage.getItem('guestCart') || '[]');
-        setCartCount(guestCart.reduce((sum, item) => sum + item.quantity, 0));
+        // Count only products that still exist and can be bought
+        const { items } = await validateGuestCart();
+        setCartCount(countItems(items));
         setWishlistCount(0);
       }
     } catch (error) {

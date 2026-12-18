@@ -10,12 +10,13 @@ const { taxRateFor } = require('../utils/tax');
 const email = require('../utils/email');
 const { notifyAdmins } = require('../utils/notify');
 const { onOrderPaid, shipmentsForOrder } = require('../utils/marketplace');
+const { newOrderKey, newOrderNumber, canAccessOrder, withoutKey } = require('../utils/orderAccess');
 
 const REFERRAL_DISCOUNT_PERCENT = 10;
-const DEFAULT_PRICING = { free_shipping_threshold: 50, shipping_cost: 10, tax_rate: 8 };
+const DEFAULT_PRICING = { free_shipping_threshold: 150, shipping_cost: 10, tax_rate: 8 };
 const STATUSES = ['pending', 'confirmed', 'processing', 'shipped', 'out_for_delivery', 'delivered', 'cancelled'];
 
-const parseOrder = (o) => ({
+const parseOrder = ({ access_key, ...o }) => ({
   ...o,
   total_amount: Number(o.total_amount) || 0,
   subtotal: Number(o.subtotal) || 0,
@@ -69,7 +70,6 @@ router.get('/track/:code', async (req, res) => {
     }
     const o = parseOrder(orders[0]);
     res.json({
-      id: o.id,
       order_number: o.order_number,
       tracking_number: o.tracking_number,
       status: o.status,
@@ -113,8 +113,8 @@ router.get('/tax-rate', async (req, res) => {
 router.get('/:id', async (req, res) => {
   try {
     const [orders] = await pool.query('SELECT * FROM orders WHERE id = ?', [req.params.id]);
-
-    if (orders.length === 0) {
+    // Same answer whether the order doesn't exist or isn't yours, so ids can't be probed
+    if (orders.length === 0 || !(await canAccessOrder(req, orders[0]))) {
       return res.status(404).json({ error: 'Order not found' });
     }
 
@@ -210,7 +210,14 @@ router.post('/', async (req, res) => {
     const totalAmount = round2(subtotal - discountAmount + shippingCost + taxAmount);
 
     const id = uuidv4();
-    const orderNumber = `KAM-${Date.now()}`;
+    // Random, so order numbers can't be guessed one after another
+    let orderNumber = newOrderNumber();
+    for (let i = 0; i < 5; i++) {
+      const [[clash]] = await pool.query('SELECT id FROM orders WHERE order_number = ?', [orderNumber]);
+      if (!clash) break;
+      orderNumber = newOrderNumber();
+    }
+    const accessKey = newOrderKey();
     const trackingNumber = `TRK${Date.now()}${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
 
     // Reserve stock and create the order atomically: if any item can't be covered,
@@ -251,8 +258,8 @@ router.post('/', async (req, res) => {
     // Payment is never trusted from the client: orders start as pending until a
     // real payment provider (e.g. Stripe webhook) or an admin marks them paid.
     await tx.query(
-      `INSERT INTO orders (id, order_number, tracking_number, customer_name, customer_email, customer_phone, shipping_address, billing_address, total_amount, subtotal, shipping_cost, tax_amount, discount_amount, referral_code_used, payment_method, items, status, payment_status, tracking_updates)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'pending', ?)`,
+      `INSERT INTO orders (id, order_number, tracking_number, customer_name, customer_email, customer_phone, shipping_address, billing_address, total_amount, subtotal, shipping_cost, tax_amount, discount_amount, referral_code_used, payment_method, items, status, payment_status, tracking_updates, access_key)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'pending', ?, ?)`,
       [
         id, orderNumber, trackingNumber, customer_name, customer_email, customer_phone,
         JSON.stringify(deliveryAddress || {}),
@@ -260,7 +267,8 @@ router.post('/', async (req, res) => {
         totalAmount, subtotal, shippingCost, taxAmount, discountAmount,
         appliedReferralCode, payment_method,
         JSON.stringify(pricedItems),
-        JSON.stringify([{ status: 'pending', date: new Date().toISOString(), message: 'Order received' }])
+        JSON.stringify([{ status: 'pending', date: new Date().toISOString(), message: 'Order received' }]),
+        accessKey
       ]
     );
       // Each seller in the order ships their own items
@@ -276,7 +284,7 @@ router.post('/', async (req, res) => {
       email.orderReceived(order, { awaitingPayment: true });
     }
     notifyAdmins({ title: `New order ${order.order_number}`, body: `${order.customer_name} · $${order.total_amount.toFixed(2)}`, url: '/Admin?tab=orders' });
-    res.json(order);
+    res.json({ ...order, access_key: accessKey });
   } catch (error) {
     res.status(error.status || 500).json({ error: error.message });
   }

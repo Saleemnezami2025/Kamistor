@@ -35,7 +35,7 @@ export const SITE = {
 };
 
 export const POLICIES = {
-  freeShippingThreshold: 50,
+  freeShippingThreshold: 150,
   flatShipping: 10,
   standardDelivery: '10-20 business days',
   internationalDelivery: '15-25 business days',

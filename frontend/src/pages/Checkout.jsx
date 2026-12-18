@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { validateGuestCart } from "@/lib/cart";
 import { useNavigate, useLocation } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
 import { User } from '@/api/entities';
@@ -93,16 +94,15 @@ export default function CheckoutPage() {
           // Expired/invalid token - proceed as guest with the browser cart
           setUser(null);
           setIsGuest(true);
-          setCartItems(JSON.parse(localStorage.getItem('guestCart') || '[]'));
+          setCartItems((await validateGuestCart()).items);
         }
       } else {
         // No token - proceed as guest
         setUser(null);
         setIsGuest(true);
         
-        // Load guest cart from localStorage
-        const guestCart = JSON.parse(localStorage.getItem('guestCart') || '[]');
-        setCartItems(guestCart);
+        // Guest bag from this browser, checked so unavailable products don't reach checkout
+        setCartItems((await validateGuestCart()).items);
       }
 
     } catch (err) {
@@ -459,7 +459,7 @@ export default function CheckoutPage() {
                 </CardHeader>
                 <CardContent className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Delivery method">
                   {[
-                    ['ship', 'Ship to me', shippingCost === 0 && delivery === 'ship' ? 'Free US shipping' : 'US shipping — free over $50'],
+                    ['ship', 'Ship to me', shippingCost === 0 && delivery === 'ship' ? 'Free US shipping' : 'US shipping — free over $150'],
                     ['pickup', 'Pick up in Sacramento', "Free. We'll message you when it's ready, with the pickup place and time."]
                   ].map(([key, label, hint]) => (
                     <button

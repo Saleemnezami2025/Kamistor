@@ -112,6 +112,7 @@ router.post('/', admin, async (req, res) => {
         req.user.full_name || req.user.email]
     );
     notify(userId, {
+      key: 'paid', vars: { amount, period, method: req.body.method ? String(req.body.method).replace(/_/g, ' ') : '' },
       title: `You've been paid $${amount.toFixed(2)}`,
       body: `Payment for ${monthName(period)}${req.body.method ? ` by ${String(req.body.method).replace(/_/g, ' ')}` : ''}.`,
       url: payee_type === 'seller' ? '/Seller?tab=payments' : '/Atelier?tab=earnings'

@@ -734,7 +734,7 @@ export default function ProductDetails() {
             <div className="space-y-4">
                 <div className="flex items-center gap-3 text-sm text-gray-600">
                     <Truck className="w-5 h-5 text-pink-500" />
-                    <span>Free shipping on orders over $50 • Delivery in 10-20 business days</span>
+                    <span>Free shipping on orders over $150 • Delivery in 10-20 business days</span>
                 </div>
                 <div className="flex items-center gap-3 text-sm text-gray-600">
                     <Shield className="w-5 h-5 text-pink-500" />

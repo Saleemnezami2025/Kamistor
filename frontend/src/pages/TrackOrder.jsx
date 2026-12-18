@@ -228,10 +228,10 @@ export default function TrackOrderPage() {
                 <div className="grid md:grid-cols-3 gap-6">
                   <div>
                     <h4 className="font-semibold text-gray-900 mb-2">Order Information</h4>
-                    <p className="text-sm text-gray-600">Order #: {order.order_number || String(order.id).slice(-8)}</p>
+                    <p className="text-sm text-gray-600">Order #: {order.order_number}</p>
                     <p className="text-sm text-gray-600">Date: {new Date(order.created_date).toLocaleDateString()}</p>
                     <p className="text-sm text-gray-600">Total: ${order.total_amount?.toFixed(2)}</p>
-                    <p className="text-sm text-gray-600">Tracking: {order.tracking_number || `KAM${String(order.id).slice(-6).toUpperCase()}`}</p>
+                    <p className="text-sm text-gray-600">Tracking: {order.tracking_number || "—"}</p>
                   </div>
                   <div>
                     <h4 className="font-semibold text-gray-900 mb-2">Shipping To</h4>

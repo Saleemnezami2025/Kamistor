@@ -77,6 +77,12 @@ export const auth = {
     }
     return response.data;
   },
+  // A fresh token for a signed-in person (partner apps call this when they open, so they stay signed in)
+  refresh: async () => {
+    const response = await api.post('/auth/refresh');
+    if (response.data.token) localStorage.setItem('token', response.data.token);
+    return response.data;
+  },
   // Second step for accounts with two-step sign-in
   loginMfa: async (mfaToken, code) => {
     const response = await api.post('/auth/login/mfa', { mfa_token: mfaToken, code });
@@ -155,6 +161,19 @@ export const products = {
 };
 
 // Orders
+// Each order has a private key that only this browser holds (guests see and pay for their own
+// order with it). Kept for the last few orders placed here.
+const ORDER_KEYS = 'orderKeys';
+const readOrderKeys = () => { try { return JSON.parse(localStorage.getItem(ORDER_KEYS) || '{}') || {}; } catch { return {}; } };
+export const rememberOrderKey = (id, key) => {
+  if (!id || !key) return;
+  const keys = readOrderKeys();
+  keys[id] = key;
+  const recent = Object.entries(keys).slice(-20);
+  localStorage.setItem(ORDER_KEYS, JSON.stringify(Object.fromEntries(recent)));
+};
+const orderKeyHeader = (id) => { const k = readOrderKeys()[id]; return k ? { 'X-Order-Key': k } : {}; };
+
 export const orders = {
   list: async () => {
     const response = await api.get('/orders');
@@ -165,7 +184,7 @@ export const orders = {
     return response.data;
   },
   get: async (id) => {
-    const response = await api.get(`/orders/${id}`);
+    const response = await api.get(`/orders/${id}`, { headers: orderKeyHeader(id) });
     return response.data;
   },
   track: async (code) => {
@@ -175,7 +194,9 @@ export const orders = {
   taxRate: async (state, city) => (await api.get('/orders/tax-rate', { params: { state, city } })).data,
   create: async (data) => {
     const response = await api.post('/orders', data);
-    return response.data;
+    const { access_key, ...order } = response.data || {};
+    rememberOrderKey(order.id, access_key);
+    return order;
   },
   update: async (id, data) => {
     const response = await api.put(`/orders/${id}`, data);
@@ -204,7 +225,9 @@ export const cart = {
   clear: async () => {
     const response = await api.delete('/cart');
     return response.data;
-  }
+  },
+  // Guests: keep only items in the browser bag that can still be bought
+  validate: async (items) => (await api.post('/cart/validate', { items })).data
 };
 
 // Categories
@@ -494,11 +517,11 @@ export const payments = {
     return response.data;
   },
   checkout: async (orderId) => {
-    const response = await api.post('/payments/checkout', { order_id: orderId });
+    const response = await api.post('/payments/checkout', { order_id: orderId }, { headers: orderKeyHeader(orderId) });
     return response.data;
   },
   cancel: async (orderId) => {
-    const response = await api.post(`/payments/cancel/${orderId}`);
+    const response = await api.post(`/payments/cancel/${orderId}`, {}, { headers: orderKeyHeader(orderId) });
     return response.data;
   }
 };

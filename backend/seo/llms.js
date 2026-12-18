@@ -113,7 +113,7 @@ async function build() {
   const catNames = Object.fromEntries(categories.map(c => [c.slug, c.name]));
   const countIn = (cat, sub) => products.filter(p => p.category === cat && (!sub || p.subcategory === sub)).length;
   const place = [SITE.address?.locality, 'California'].filter(Boolean).join(', ');
-  const free = POLICIES.freeShippingThreshold ?? 50;
+  const free = POLICIES.freeShippingThreshold ?? 150;
 
   const facts = [
     `- Based in ${place}, United States. Website: ${SITE_URL}. Contact: ${SITE.email || 'support@kamistor.com'}${SITE.phone ? `, ${SITE.phone}` : ''}.`,

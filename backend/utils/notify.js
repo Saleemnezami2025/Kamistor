@@ -4,6 +4,7 @@
 const webpush = require('web-push');
 const { v4: uuidv4 } = require('uuid');
 const pool = require('../config/db');
+const { messageFor } = require('./partnerMessages');
 
 const pushReady = Boolean(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
 if (pushReady) {
@@ -36,16 +37,25 @@ async function pushTo(userId, payload) {
 }
 
 // notify(userId or [userIds], { title, body, url })
-async function notify(userIds, { title, body, url }) {
+// With { key, vars } the message is written in each person's own language (utils/partnerMessages.js);
+// title/body are the English fallback.
+async function notify(userIds, { title, body, url, key, vars }) {
   const ids = [...new Set([].concat(userIds).filter(Boolean))];
   for (const userId of ids) {
     try {
+      let msgTitle = title;
+      let msgBody = body;
+      if (key) {
+        const [[u]] = await pool.query('SELECT language FROM users WHERE id = ?', [userId]);
+        const translated = messageFor(key, u?.language, vars);
+        if (translated) { msgTitle = translated.title; msgBody = translated.body; }
+      }
       const id = uuidv4();
       await pool.query(
         'INSERT INTO notifications (id, user_id, title, body, url) VALUES (?, ?, ?, ?, ?)',
-        [id, userId, String(title).slice(0, 255), body || null, url || null]
+        [id, userId, String(msgTitle).slice(0, 255), msgBody || null, url || null]
       );
-      await pushTo(userId, { id, title, body, url });
+      await pushTo(userId, { id, title: msgTitle, body: msgBody, url });
     } catch (error) {
       // A notification problem must never break the action that triggered it
       console.error('[notify] failed', error.message);

@@ -274,6 +274,7 @@ router.put('/:id/review', admin, async (req, res) => {
         [price, note, design.id]
       );
       notify(design.tailor_id, {
+        key: 'design_live', vars: { design: design.name, price, fee },
         title: 'Your design is live',
         body: `${design.name} is now on Kamistor. Customers pay from $${price.toFixed(2)}; you're paid $${fee.toFixed(2)} plus fabric and embroidery extras.`,
         url: '/Atelier?tab=designs'
@@ -284,7 +285,7 @@ router.put('/:id/review', admin, async (req, res) => {
         `UPDATE custom_products SET approval_status = 'rejected', review_note = ?, updated_date = NOW() WHERE id = ?`,
         [note, design.id]
       );
-      notify(design.tailor_id, { title: 'Changes needed on your design', body: `${design.name}: ${note}`, url: '/Atelier?tab=designs' });
+      notify(design.tailor_id, { key: 'design_changes', vars: { design: design.name, note }, title: 'Changes needed on your design', body: `${design.name}: ${note}`, url: '/Atelier?tab=designs' });
     } else {
       return res.status(400).json({ error: 'Choose approve or reject' });
     }

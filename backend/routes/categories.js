@@ -227,13 +227,15 @@ router.put('/:id/homepage', admin, async (req, res) => {
     if (!cat) return res.status(404).json({ error: 'Category not found' });
     const show = toBool(req.body?.show_on_home, false);
     if (!show) {
-      await pool.query('DELETE FROM home_tiles WHERE category_id = ?', [cat.id]);
+      // Hidden, not deleted: switching it back on keeps its homepage name, description and place
+      await pool.query('UPDATE home_tiles SET is_active = FALSE, updated_date = NOW() WHERE category_id = ?', [cat.id]);
       return res.json({ message: 'Removed from the homepage' });
     }
     if (!cat.image) return res.status(400).json({ error: 'Add a photo to the category first — the homepage circle uses it' });
-    const label = String(req.body?.home_label ?? '').trim().slice(0, 80);
-    const alt = String(req.body?.home_alt ?? '').trim().slice(0, 200) || null;
-    const [[tile]] = await pool.query('SELECT id FROM home_tiles WHERE category_id = ?', [cat.id]);
+    const [[tile]] = await pool.query('SELECT id, name, alt FROM home_tiles WHERE category_id = ?', [cat.id]);
+    // Fields not sent keep what was saved before
+    const label = String(req.body?.home_label ?? tile?.name ?? '').trim().slice(0, 80);
+    const alt = String(req.body?.home_alt ?? tile?.alt ?? '').trim().slice(0, 200) || null;
     if (tile) {
       await pool.query('UPDATE home_tiles SET name = ?, alt = ?, is_active = TRUE, updated_date = NOW() WHERE id = ?',
         [label && label.toLowerCase() !== cat.name.toLowerCase() ? label : null, alt, tile.id]);

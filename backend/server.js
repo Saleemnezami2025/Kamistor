@@ -16,10 +16,13 @@ app.use(hideServerErrors);
 app.use(cors({
   origin: corsOrigins(), // any origin in development; only the site's own address in production
   credentials: true,
-  allowedHeaders: ['Content-Type', 'Authorization']
+  // X-Order-Key: a guest's private key for their own order (utils/orderAccess.js)
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Order-Key']
 }));
 // Stripe webhooks must receive the raw body for signature checks, so this route comes before express.json()
 app.post('/api/payments/webhook', express.raw({ type: 'application/json' }), require('./routes/payments').webhook);
+// Paid photo try-on (when switched on): one visitor can't run up the bill
+app.post('/api/try-on', rateLimit({ windowMs: 60 * 60 * 1000, max: 20 }));
 // Try-on uploads carry a photo, so this route gets a larger body limit (mounted before the default parser)
 app.use('/api/try-on', express.json({ limit: '15mb' }), require('./routes/tryon'));
 app.use(express.json());
@@ -29,6 +32,12 @@ app.use('/api/auth/login', rateLimit({ windowMs: 15 * 60 * 1000, max: 10, key: (
 app.use('/api/auth/login', rateLimit({ windowMs: 15 * 60 * 1000, max: 40 }));
 app.use('/api/auth/register', rateLimit({ windowMs: 60 * 60 * 1000, max: 10 }));
 app.use('/api/auth/google', rateLimit({ windowMs: 15 * 60 * 1000, max: 30 }));
+// File uploads: one account can't fill the disk
+app.use('/api/upload', rateLimit({ windowMs: 60 * 60 * 1000, max: 150 }));
+// Order tracking is public, so limit how fast numbers can be tried
+app.use(['/api/orders/track', '/api/custom-orders/track'], rateLimit({ windowMs: 15 * 60 * 1000, max: 40 }));
+// Guest bag checks and payment start/cancel
+app.use(['/api/cart/validate', '/api/payments/checkout', '/api/payments/cancel'], rateLimit({ windowMs: 15 * 60 * 1000, max: 120 }));
 app.use(['/api/auth/forgot-password', '/api/auth/reset-password'], rateLimit({ windowMs: 60 * 60 * 1000, max: 8 }));
 // Only the public forms are limited — the admin reading the inbox is not
 app.post(['/api/messages/contact', '/api/messages/newsletter', '/api/messages/stock-alert', '/api/messages/report-listing'], rateLimit({ windowMs: 60 * 60 * 1000, max: 15 }));

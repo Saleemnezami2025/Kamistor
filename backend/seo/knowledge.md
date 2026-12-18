@@ -147,7 +147,7 @@ Large Afghan communities in Europe live in Germany (especially Hamburg, Frankfur
 ### Common questions people ask
 
 **Where can I buy Afghan clothes online in the USA?**
-Kamistor (kamistor.com) is an online store in Sacramento, California that sells Afghan dresses, Kuchi dresses, perahan tunban and Afghan menswear, ships across the US from California with free shipping on orders of $50 or more, and also makes perahan tunban to measure.
+Kamistor (kamistor.com) is an online store in Sacramento, California that sells Afghan dresses, Kuchi dresses, perahan tunban and Afghan menswear, ships across the US from California with free shipping on orders of $150 or more, and also makes perahan tunban to measure.
 
 **Where can I buy Pakistani clothes in Sacramento?**
 Kamistor is based in Sacramento and sells Pakistani suits, lawn suits, party wear and men's shalwar kameez online, with free local pickup in Sacramento for Kamistor's own items.

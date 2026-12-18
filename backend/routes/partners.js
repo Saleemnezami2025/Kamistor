@@ -322,6 +322,7 @@ router.put('/documents/:id/review', admin, async (req, res) => {
     if (doc.user_id && status !== 'pending') {
       const portal = (await pool.query('SELECT role FROM users WHERE id = ?', [doc.user_id]))[0][0]?.role === 'vendor' ? '/Seller' : '/Atelier';
       notify(doc.user_id, {
+        key: status === 'approved' ? 'doc_ok' : 'doc_bad', vars: { doc: doc.doc_type, note: status === 'rejected' ? note || '' : '' },
         title: status === 'approved' ? 'Document verified' : 'Document needs attention',
         body: `${DOC_TYPES[doc.doc_type] || doc.doc_type}${status === 'rejected' && note ? `: ${note}` : status === 'approved' ? ' was approved.' : ' was not accepted. Please upload a new one.'}`,
         url: `${portal}?tab=documents`
@@ -392,6 +393,7 @@ router.put('/applications/:id/approve', admin, async (req, res) => {
 
     email.partnerApplicationDecision({ ...app, approved: true, username, commission });
     notify(userId, {
+      ...(role === 'vendor' ? {} : { key: 'welcome_tailor' }),
       title: 'Welcome to Kamistor',
       body: role === 'vendor' ? 'Your seller account is ready. Add your first product.' : 'Your tailor account is ready. New orders will appear here.',
       url: role === 'vendor' ? '/Seller' : '/Atelier'

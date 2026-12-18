@@ -216,6 +216,7 @@ router.post('/', async (req, res) => {
     });
     if (isDesign) {
       notify(product.tailor_id, {
+        key: 'design_order', vars: { order: orderNumber, garment: product.name, color: created.color, fabric: created.fabric_type },
         title: 'New order for your design',
         body: `${orderNumber} · ${product.name} in ${created.color}, ${created.fabric_type}. Kamistor will confirm it before you start — don't cut yet.`,
         url: '/Atelier'
@@ -374,6 +375,7 @@ router.put('/:id/status', requireRole('tailor', 'admin'), async (req, res) => {
     const garment = updated.garment_name || 'Garment';
     if (startsNow) {
       notify(updated.assigned_tailor_id, {
+        key: 'start', vars: { order: updated.order_number, garment, customer: updated.customer_name, due: updated.due_date ? String(updated.due_date).slice(0, 10) : '' },
         title: 'Confirmed — you can start',
         body: `${updated.order_number} · ${garment} for ${updated.customer_name}${updated.due_date ? ` · due ${String(updated.due_date).slice(0, 10)}` : ''}`,
         url: '/Atelier'
@@ -386,16 +388,18 @@ router.put('/:id/status', requireRole('tailor', 'admin'), async (req, res) => {
         notifyAdmins({ title: 'Shipped by tailor', body: `${updated.order_number} · ${updated.carrier} ${updated.tracking_number}`, url: '/Admin?tab=custom_orders' });
       }
     } else if (status === 'cancelled' && updated.assigned_tailor_id && order.status !== 'cancelled') {
-      notify(updated.assigned_tailor_id, { title: 'Order cancelled', body: `${updated.order_number} · ${garment} was cancelled. Please don't work on it.`, url: '/Atelier' });
+      notify(updated.assigned_tailor_id, { key: 'cancelled', vars: { order: updated.order_number, garment }, title: 'Order cancelled', body: `${updated.order_number} · ${garment} was cancelled. Please don't work on it.`, url: '/Atelier' });
     } else if (updated.assigned_tailor_id && order.status === 'quality_check') {
       if (status === 'ready_to_ship') {
         notify(updated.assigned_tailor_id, {
+          key: 'approved_ship', vars: { order: updated.order_number, garment, customer: updated.customer_name },
           title: 'Approved — please ship',
           body: `${updated.order_number} · ${garment} passed quality check. Post it to ${updated.customer_name}.`,
           url: '/Atelier'
         });
       } else if (['cutting', 'stitching', 'finishing'].includes(status)) {
         notify(updated.assigned_tailor_id, {
+          key: 'changes', vars: { order: updated.order_number, garment, note: note || '' },
           title: 'Changes needed',
           body: `${updated.order_number} · ${garment}${note ? `: ${note}` : ' needs more work.'}`,
           url: '/Atelier'
@@ -475,6 +479,7 @@ router.put('/:id/assign', admin, async (req, res) => {
     );
     if (tailor.id !== order.assigned_tailor_id) {
       notify(tailor.id, {
+        key: 'new_order', vars: { order: order.order_number, garment: order.garment_name || 'Garment', customer: order.customer_name, due: due_date || '', fee },
         title: 'New order for you',
         body: `${order.order_number} · ${order.garment_name || 'Garment'} for ${order.customer_name}${due_date ? ` · due ${due_date}` : ''}${fee ? ` · pay $${fee.toFixed(2)}` : ''}`,
         url: '/Atelier'

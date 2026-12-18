@@ -769,3 +769,10 @@ UPDATE home_tiles t SET name = NULL FROM categories c WHERE t.category_id = c.id
 -- product's section and type exist (routes/products.js, routes/categories.js).
 ALTER TABLE products DROP CONSTRAINT IF EXISTS products_category_check;
 ALTER TABLE categories DROP CONSTRAINT IF EXISTS categories_parent_category_check;
+
+-- Private key per order: only the browser that placed it (or the signed-in buyer, or admin) can
+-- view it or start/cancel its payment. Order numbers are now random (KAM-7Q4MZ2XK).
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS access_key VARCHAR(64);
+
+-- App language a person chose (tailor app: en, fa = Dari, ps = Pashto, ur = Urdu); their notifications use it too
+ALTER TABLE users ADD COLUMN IF NOT EXISTS language VARCHAR(5);

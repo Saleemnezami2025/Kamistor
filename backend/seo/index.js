@@ -140,11 +140,11 @@ const itemList = (products) => ({
 const productCards = (products) => `<ul>${products.map(p => `<li><a href="${esc(productPath(p))}">${p.images[0] ? `<img src="${esc(p.images[0])}" alt="${esc(p.name)}" width="240" height="300" loading="lazy">` : ''}<strong>${esc(p.name)}</strong></a> — $${money(p.price)}${p.stock > 0 ? '' : ' (sold out)'}${p.vendor_name ? ` · sold by ${esc(p.vendor_name)}` : ''}</li>`).join('')}</ul>`;
 
 const NAV = `<nav aria-label="Shop"><a href="/">Kamistor</a> · <a href="/women">Women</a> · <a href="/men">Men</a> · <a href="/kids">Kids</a> · <a href="/CustomClothing">Made to measure</a> · <a href="/guides">Guides</a> · <a href="/FAQ">FAQ</a></nav>`;
-const FOOTER = `<footer><p>Kamistor — online clothing store in Sacramento, California. Ships from inside the US: no customs or duties. Free US shipping on orders of $50 or more. ${RETURN_DAYS}-day returns on ready-to-wear.</p><p><a href="/Join?type=seller">Sell on Kamistor</a> · <a href="/Join?type=tailor">Become a tailor</a> · <a href="/ContactUs">Contact</a> · <a href="/Returns">Returns</a> · <a href="/SizeGuide">Size guide</a></p></footer>`;
+const FOOTER = `<footer><p>Kamistor — online clothing store in Sacramento, California. Ships from inside the US: no customs or duties. Free US shipping on orders of $150 or more. ${RETURN_DAYS}-day returns on ready-to-wear.</p><p><a href="/Join?type=seller">Sell on Kamistor</a> · <a href="/Join?type=tailor">Become a tailor</a> · <a href="/ContactUs">Contact</a> · <a href="/Returns">Returns</a> · <a href="/SizeGuide">Size guide</a></p></footer>`;
 const wrap = (inner) => `<div style="max-width:960px;margin:0 auto;padding:32px 20px;font-family:Georgia,serif;color:#2B1420">${NAV}<main>${inner}</main>${FOOTER}</div>`;
 
 const STATIC_PAGES = {
-  '/FAQ': ['FAQ — Shipping, Returns, Sizing & Made to Measure | Kamistor Sacramento', 'Answers about Kamistor: shipping times, free shipping over $50, 30-day returns, sizing and custom-made shalwar kameez.', 'Questions, answered'],
+  '/FAQ': ['FAQ — Shipping, Returns, Sizing & Made to Measure | Kamistor Sacramento', 'Answers about Kamistor: shipping times, free shipping over $150, 30-day returns, sizing and custom-made shalwar kameez.', 'Questions, answered'],
   '/SizeGuide': ["Size Guide — Women's, Men's & Kids' Sizes | Kamistor", 'Kamistor size chart for women, men and kids in inches and centimetres, and how to measure yourself at home.', 'Size guide'],
   '/CustomClothing': ['Made-to-Measure Shalwar Kameez & Perahan Tunban | Kamistor Sacramento', 'Order a shalwar kameez or perahan tunban cut to your own measurements. Choose fabric, collar and embroidery, follow every stage, delivered across the US.', 'Made to measure'],
   '/ContactUs': ['Contact Kamistor | Sacramento Clothing Store', 'Questions about an order, sizing or made-to-measure? Contact Kamistor in Sacramento, California.', 'Contact us'],
@@ -201,7 +201,7 @@ ${p.vendor_name ? `<p>Sold and shipped by <a href="/shops/${esc(p.vendor_slug)}"
 ${p.description ? `<p>${esc(p.description)}</p>` : ''}
 <ul>${p.fiber_content ? `<li>Fabric: ${esc(p.fiber_content)}</li>` : ''}${p.origin ? `<li>${esc(ORIGIN_LABELS[p.origin] || p.origin)}</li>` : ''}${p.care_instructions ? `<li>Care: ${esc(p.care_instructions)}</li>` : ''}${p.sizes.length ? `<li>Sizes: ${p.sizes.map(esc).join(', ')}</li>` : ''}${p.colors.length ? `<li>Colours: ${p.colors.map(c => esc(c.name)).join(', ')}</li>` : ''}${p.fit_type ? `<li>Fit: ${esc(p.fit_type)}</li>` : ''}${p.fit_notes ? `<li>Fit advice: ${esc(p.fit_notes)}</li>` : ''}${p.model_height && p.model_size ? `<li>Model is ${esc(p.model_height)} and wears size ${esc(p.model_size)}</li>` : ''}</ul>
 ${p.images.map(src => `<img src="${esc(src)}" alt="${esc(p.name)}" width="480" height="600" loading="lazy">`).join('')}
-<p>Free US shipping on orders of $50 or more. ${RETURN_DAYS}-day returns. <a href="/SizeGuide">Size guide</a> · <a href="/CustomClothing">Prefer it made to measure?</a></p>
+<p>Free US shipping on orders of $150 or more. ${RETURN_DAYS}-day returns. <a href="/SizeGuide">Size guide</a> · <a href="/CustomClothing">Prefer it made to measure?</a></p>
 ${related.length ? `<h2>You may also like</h2>${productCards(related.map(parseProduct))}` : ''}`)
     };
   }

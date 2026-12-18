@@ -3,25 +3,25 @@
   "all": {
     "h1": "All clothing",
     "title": "Afghan, Pakistani & South Asian Clothing Online | Kamistor",
-    "description": "Shop Afghan dresses, Pakistani suits, shalwar kameez, kurtas and kids' Eid outfits at Kamistor, Sacramento. Free US shipping over $50, worldwide delivery and made-to-measure.",
+    "description": "Shop Afghan dresses, Pakistani suits, shalwar kameez, kurtas and kids' Eid outfits at Kamistor, Sacramento. Free US shipping over $150, worldwide delivery and made-to-measure.",
     "intro": "Everything from Kamistor: traditional Afghan and Pakistani clothing for women, men and kids, from everyday lawn suits and wash-and-wear shalwar kameez to velvet Afghan dresses and wedding wear.",
     "faqs": []
   },
   "women": {
     "h1": "Women's Pakistani & Afghan clothing",
     "title": "Pakistani & Afghan Clothes for Women — Suits, Dresses & Kurtis | Kamistor",
-    "description": "Pakistani suits, Afghan dresses, salwar kameez, party and wedding wear, kurtis and dupattas for women. Ships from Sacramento, CA — free US shipping over $50.",
+    "description": "Pakistani suits, Afghan dresses, salwar kameez, party and wedding wear, kurtis and dupattas for women. Ships from Sacramento, CA — free US shipping over $150.",
     "intro": "Pakistani suits and salwar kameez for every day, Afghan and Kuchi dresses for Eid and weddings, kurtis for the office, and dupattas and shawls to finish the look. Every piece lists its fabric, care and full size chart, so you can choose your size with confidence.",
     "faqs": [
       ["What is the difference between a Pakistani suit and an Afghan dress?", "A Pakistani suit is a three-piece shalwar kameez: a long tunic, trousers and a dupatta. An Afghan dress is usually a long, full-skirted dress with heavy embroidery, mirror work or velvet, worn for weddings, engagements, Eid and Nowruz."],
-      ["Do you ship women's Pakistani clothes outside the US?", "Yes. Kamistor ships from Sacramento, California across the United States (free on orders of $50 or more) and internationally, including the UK and Europe, with costs shown at checkout."],
+      ["Do you ship women's Pakistani clothes outside the US?", "Yes. Kamistor ships from Sacramento, California across the United States (free on orders of $150 or more) and internationally, including the UK and Europe, with costs shown at checkout."],
       ["How do I choose my size?", "Each product has a size chart with bust, waist and hip measurements, and a “Find my size” tool. Embroidered and fitted styles can run smaller, so check the chart and the fit notes."]
     ]
   },
   "women/suits": {
     "h1": "Pakistani suits & salwar kameez for women",
     "title": "Pakistani Suits & Salwar Kameez for Women — Lawn & Embroidered | Kamistor",
-    "description": "Shop Pakistani suits and shalwar kameez for women: printed lawn 3-piece suits, cotton and embroidered salwar suits. Free US shipping over $50 from Sacramento, CA.",
+    "description": "Shop Pakistani suits and shalwar kameez for women: printed lawn 3-piece suits, cotton and embroidered salwar suits. Free US shipping over $150 from Sacramento, CA.",
     "intro": "Three-piece Pakistani suits — kameez, shalwar and dupatta — in printed lawn for summer, cotton and khaddar for cooler days, and embroidered styles for Eid and gatherings. Choose your size from the full chart, or order a shalwar kameez stitched to your own measurements.",
     "faqs": [
       ["What is a 3-piece Pakistani suit?", "It is a kameez (long tunic), a shalwar or trousers, and a matching dupatta (long scarf). A 2-piece suit has no dupatta."],
@@ -43,7 +43,7 @@
   "women/kurtis": {
     "h1": "Kurtis for women",
     "title": "Kurtis for Women — Cotton & Embroidered Kurtis | Kamistor",
-    "description": "Cotton and embroidered kurtis for women — easy tunics to wear with jeans, trousers or shalwar, for work and every day. Free US shipping over $50.",
+    "description": "Cotton and embroidered kurtis for women — easy tunics to wear with jeans, trousers or shalwar, for work and every day. Free US shipping over $150.",
     "intro": "Hip-length kurtis in cotton and lawn with block prints, embroidery and keyhole necklines — the easiest way to wear South Asian style every day, with jeans, cigarette trousers or a shalwar.",
     "faqs": [
       ["What is the difference between a kurti and a kurta?", "A kurti is the shorter women's tunic, usually hip-length. A kurta is longer and is worn by both men and women."],
@@ -65,7 +65,7 @@
   "men": {
     "h1": "Men's shalwar kameez, kurtas & Afghan menswear",
     "title": "Men's Shalwar Kameez, Perahan Tunban & Kurtas | Kamistor",
-    "description": "Men's shalwar kameez, Afghan perahan tunban, kurta pajama and waistcoats — ready to wear or made to your measurements. Free US shipping over $50.",
+    "description": "Men's shalwar kameez, Afghan perahan tunban, kurta pajama and waistcoats — ready to wear or made to your measurements. Free US shipping over $150.",
     "intro": "Wash-and-wear and cotton shalwar kameez for every day and Jummah, roomy Afghan perahan tunban, kurtas, and embroidered waistcoats for Eid and weddings. Can't find your fit? Order it made to measure.",
     "faqs": [
       ["What is the difference between shalwar kameez and perahan tunban?", "Both are a long shirt with trousers. Perahan tunban is the Afghan cut: a looser shirt and very wide, gathered trousers. Pakistani shalwar kameez is usually more tailored."],
@@ -87,7 +87,7 @@
   "men/kurtas": {
     "h1": "Men's kurta & kurta pajama",
     "title": "Kurta for Men & Kurta Pajama Sets | Kamistor",
-    "description": "Men's kurtas and kurta pajama sets in cotton and linen, plain and embroidered — for Eid, weddings, Jummah and every day. Free US shipping over $50.",
+    "description": "Men's kurtas and kurta pajama sets in cotton and linen, plain and embroidered — for Eid, weddings, Jummah and every day. Free US shipping over $150.",
     "intro": "Men's kurtas in breathable cotton and linen, from plain everyday styles to embroidered kurtas for Eid and weddings, and matching kurta pajama sets. Wear one with jeans for a relaxed look, or with a waistcoat for a celebration.",
     "faqs": [
       ["What is a kurta pajama?", "A kurta pajama is a men's kurta worn with straight, lightweight drawstring trousers (pajama), usually sold as a matching set."],
@@ -109,7 +109,7 @@
   "kids": {
     "h1": "Kids' shalwar kameez, frocks & Eid outfits",
     "title": "Kids' Eid Clothes — Girls' Frocks & Boys' Shalwar Kameez | Kamistor",
-    "description": "Eid outfits, frocks and kurta and shalwar kameez sets for girls and boys aged 2–13. Soft, washable and festive. Free US shipping over $50.",
+    "description": "Eid outfits, frocks and kurta and shalwar kameez sets for girls and boys aged 2–13. Soft, washable and festive. Free US shipping over $150.",
     "intro": "Festive and everyday traditional clothes for children: embroidered frocks and suits for girls, kurta and shalwar kameez sets for boys, in sizes from 2–3 years to 12–13 years. Soft fabrics and easy elastic waists keep little ones comfortable through long celebrations.",
     "faqs": [
       ["What sizes do kids' outfits come in?", "From 2–3 years to 12–13 years. Each product has a chart with height and weight so you can choose the right size."],
@@ -131,7 +131,7 @@
   "kids/boys": {
     "h1": "Boys' kurta & shalwar kameez sets",
     "title": "Boys' Shalwar Kameez & Kurta Sets for Eid | Kamistor",
-    "description": "Boys' shalwar kameez, kurta pajama and waistcoat sets for Eid, weddings and Jummah, sizes 2–13 years. Free US shipping over $50.",
+    "description": "Boys' shalwar kameez, kurta pajama and waistcoat sets for Eid, weddings and Jummah, sizes 2–13 years. Free US shipping over $150.",
     "intro": "Boys' shalwar kameez, kurta sets and mini waistcoat outfits for Eid, weddings and Jummah — comfortable cotton with elastic waists, sized by age from 2–3 to 12–13 years.",
     "faqs": [
       ["What do boys wear for Eid?", "A shalwar kameez or kurta pajama, often with a small waistcoat, in white, pastel or a rich colour."],

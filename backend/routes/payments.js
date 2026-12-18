@@ -3,6 +3,7 @@ const router = express.Router();
 const pool = require('../config/db');
 const { parseJson } = require('../utils/json');
 const { cancelOrderAndRestock } = require('../utils/stock');
+const { canAccessOrder } = require('../utils/orderAccess');
 const email = require('../utils/email');
 
 // Stripe Checkout (hosted payment page). Card details never touch this server.
@@ -23,7 +24,8 @@ router.post('/checkout', async (req, res) => {
     if (!stripe) return res.status(503).json({ error: 'Online payment is not set up yet' });
     const [rows] = await pool.query('SELECT * FROM orders WHERE id = ?', [req.body.order_id]);
     const order = rows[0];
-    if (!order) return res.status(404).json({ error: 'Order not found' });
+    // Only the shopper who placed the order (or admin) can pay for it here
+    if (!order || !(await canAccessOrder(req, order))) return res.status(404).json({ error: 'Order not found' });
     if (order.payment_status === 'paid') return res.status(409).json({ error: 'This order is already paid' });
     if (order.status === 'cancelled') return res.status(409).json({ error: 'This order was cancelled' });
 
@@ -77,9 +79,10 @@ router.post('/checkout', async (req, res) => {
 // Shopper came back from Stripe without paying: cancel the attempt and release the stock
 router.post('/cancel/:orderId', async (req, res) => {
   try {
-    const [rows] = await pool.query('SELECT payment_status, payment_reference FROM orders WHERE id = ?', [req.params.orderId]);
+    const [rows] = await pool.query('SELECT payment_status, payment_reference, access_key, customer_email FROM orders WHERE id = ?', [req.params.orderId]);
     const order = rows[0];
-    if (!order || !order.payment_reference) return res.status(404).json({ error: 'Order not found' });
+    // Only the shopper who placed the order (or admin) can cancel it
+    if (!order || !order.payment_reference || !(await canAccessOrder(req, order))) return res.status(404).json({ error: 'Order not found' });
     if (order.payment_status === 'paid') return res.status(409).json({ error: 'This order is already paid' });
     if (stripe && order.payment_reference.startsWith('cs_')) {
       const session = await stripe.checkout.sessions.retrieve(order.payment_reference);

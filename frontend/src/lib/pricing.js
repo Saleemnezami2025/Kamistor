@@ -1,7 +1,7 @@
 // Single source for cart/checkout math. The backend recomputes the same numbers
 // when an order is placed (backend/routes/orders.js), so keep the defaults in sync.
 export const DEFAULT_PRICING = {
-  free_shipping_threshold: 50,
+  free_shipping_threshold: 150,
   shipping_cost: 10,
   tax_rate: 8
 };

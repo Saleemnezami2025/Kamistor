@@ -10,7 +10,7 @@ export default function FAQ() {
     <div className="bg-cream">
       <Seo
         title="FAQ — Shipping, Returns, Sizing & Made to Measure | Kamistor Sacramento"
-        description="Answers about Kamistor: where we're based in Sacramento, shipping times, free shipping over $50, 30-day returns, sizing and custom-made shalwar kameez."
+        description="Answers about Kamistor: where we're based in Sacramento, shipping times, free shipping over $150, 30-day returns, sizing and custom-made shalwar kameez."
         path="/FAQ"
         jsonLd={faqJsonLd(ALL_FAQS)}
       />

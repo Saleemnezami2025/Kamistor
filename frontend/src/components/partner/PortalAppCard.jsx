@@ -1,10 +1,12 @@
 import React, { useState } from "react";
 import { Bell, Smartphone, Share, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { usePartnerT } from "@/lib/i18n/partner";
 
 // "Get the app" + "Turn on notifications" for the tailor and seller portals.
 // Hidden once the app is installed and notifications are on.
 export default function PortalAppCard({ app, appName }) {
+  const { t } = usePartnerT();
   const [busy, setBusy] = useState(false);
   const { installable, installed, install, push, turnOnPush, isIOS } = app;
   const needsInstall = !installed && (installable || isIOS);
@@ -15,9 +17,9 @@ export default function PortalAppCard({ app, appName }) {
     setBusy(true);
     try {
       await turnOnPush();
-      toast.success("Notifications are on for this device");
+      toast.success(t("app.on"));
     } catch (error) {
-      toast.error(error.message === "denied" ? "Notifications were blocked. Allow them in your phone's settings." : error.message);
+      toast.error(error.message === "denied" ? t("app.blockedToast") : error.message);
     } finally {
       setBusy(false);
     }
@@ -29,16 +31,17 @@ export default function PortalAppCard({ app, appName }) {
         <div className="flex items-start gap-3">
           <Smartphone className="mt-0.5 h-5 w-5 shrink-0 text-rose-700" aria-hidden="true" />
           <div className="flex-1">
-            <p className="font-semibold">Put {appName} on your phone</p>
+            <p className="font-semibold">{t("app.put", { app: appName })}</p>
             {installable ? (
               <>
-                <p className="mt-1 text-sm text-ink-soft">Opens like an app and you stay signed in.</p>
-                <button type="button" onClick={install} className="btn-ink mt-3">Install app</button>
+                <p className="mt-1 text-sm text-ink-soft">{t("app.likeApp")}</p>
+                <button type="button" onClick={install} className="btn-ink mt-3">{t("app.install")}</button>
               </>
             ) : (
               <p className="mt-1 text-sm text-ink-soft">
-                In Safari, tap <Share className="inline h-4 w-4 align-text-bottom" aria-label="Share" /> then
-                <strong> Add to Home Screen</strong>. Open {appName} from your home screen to get order alerts.
+                {t("app.ios", { app: appName }).split("{icon}").map((part, i, all) => (
+                  <React.Fragment key={i}>{part}{i < all.length - 1 && <Share className="inline h-4 w-4 align-text-bottom" aria-label="Share" />}</React.Fragment>
+                ))}
               </p>
             )}
           </div>
@@ -49,9 +52,9 @@ export default function PortalAppCard({ app, appName }) {
         <div className={`flex items-start gap-3 ${needsInstall ? "mt-4 border-t border-ink/10 pt-4" : ""}`}>
           <Bell className="mt-0.5 h-5 w-5 shrink-0 text-rose-700" aria-hidden="true" />
           <div className="flex-1">
-            <p className="font-semibold">Get a notification for every new order</p>
+            <p className="font-semibold">{t("app.getNotif")}</p>
             <button type="button" onClick={onPush} disabled={busy} className="btn-ink mt-3 disabled:opacity-60">
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : "Turn on notifications"}
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : t("app.turnOn")}
             </button>
           </div>
         </div>
@@ -59,7 +62,7 @@ export default function PortalAppCard({ app, appName }) {
       {push === "denied" && (
         <p className="flex items-start gap-3 text-sm text-ink-soft">
           <Bell className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-          Notifications are blocked for this site. Turn them on in your phone or browser settings to get order alerts.
+          {t("app.blocked")}
         </p>
       )}
     </section>

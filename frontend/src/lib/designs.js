@@ -41,7 +41,8 @@ export const DEFAULT_COLORS = [
   { name: 'Grey', hex: '#808080' }, { name: 'Beige', hex: '#F5F5DC' }, { name: 'Gold', hex: '#FFD700' },
 ];
 
-export const money = (n) => `$${(Number(n) || 0).toFixed(2)}`;
+// The invisible marks around it keep "$40.00" in this order inside right-to-left text (Dari, Pashto, Urdu)
+export const money = (n) => `⁦$${(Number(n) || 0).toFixed(2)}⁩`;
 
 export const designStatus = (d) => {
   if (d.approval_status === 'pending') return { label: 'Waiting for review', tone: 'amber' };
