@@ -40,6 +40,18 @@ const activeSections = async () => (await getSections()).filter(x => x.is_active
   blurb: CATEGORY_BLURBS[x.slug] || x.description || `${x.name} from Kamistor — shipped from Sacramento, California.`
 }));
 const sectionTitle = (sections, slug) => sections.find(x => x.slug === slug)?.title || CATEGORY_TITLES[slug] || titleCase(slug);
+// What a product is, in the words people search (same list as frontend/src/lib/productTitle.js)
+const TYPE_LABELS = {
+  suits: "Women's Salwar Kameez", 'party-wedding': 'Pakistani Party & Wedding Wear', kurtis: "Women's Kurti",
+  dupattas: 'Dupatta', 'shalwar-kameez': "Men's Shalwar Kameez", kurtas: "Men's Kurta", waistcoats: "Men's Waistcoat",
+  girls: "Girls' Eid Outfit", boys: "Boys' Kurta & Shalwar Kameez", 'afghan-dresses': 'Afghan Dress', 'perahan-tunban': 'Afghan Perahan Tunban'
+};
+const typeLabel = (p) => {
+  const label = TYPE_LABELS[p?.subcategory];
+  if (!label) return '';
+  const main = label.toLowerCase().replace(/^(women's|men's|girls'|boys'|pakistani|afghan)\s+/, '').split(/\s+&\s+|\s+/)[0];
+  return String(p.name || '').toLowerCase().includes(main.replace(/s$/, '')) ? '' : label;
+};
 const titleCase = (s) => String(s || '').replace(/(^|[-\s])(\w)/g, (m, a, b) => `${a === '-' ? ' ' : a}${b.toUpperCase()}`);
 
 const loadGuides = () => {
@@ -173,8 +185,8 @@ async function renderRoute(urlPath, query) {
     const guides = loadGuides();
     return {
       jsonLd: [itemList(products)],
-      body: wrap(`<h1>Kamistor — Afghan and Pakistani clothing from Sacramento, California</h1>
-<p>Clothing for women, men and kids: Afghan dresses, Pakistani suits, shalwar kameez and perahan tunban, festive wear for Eid, Nowruz and weddings, and made-to-measure garments cut to your measurements. Ships from inside the US — no customs or duties.</p>
+      body: wrap(`<h1>Kamistor — Afghan, Pakistani &amp; Indian clothing store in Sacramento, California</h1>
+<p>Clothing for women, men and kids: Afghan dresses, Pakistani suits, salwar kameez, kurtis, kurta pajama, shalwar kameez and perahan tunban, festive wear for Eid, Nowruz, Diwali and weddings, and made-to-measure garments cut to your measurements. Ships from inside the US — no customs or duties.</p>
 <h2>Shop by category</h2><ul>${sections.map(c => `<li><a href="${categoryPath(c.slug)}">${esc(c.title)}</a> — ${esc(c.blurb)}</li>`).join('')}<li><a href="/CustomClothing">Made-to-measure shalwar kameez</a></li></ul>
 <h2>Featured</h2>${productCards(products)}
 <h2>Guides</h2><ul>${guides.map(g => `<li><a href="/guides/${esc(g.slug)}">${esc(g.title)}</a></li>`).join('')}</ul>`)
@@ -189,7 +201,7 @@ async function renderRoute(urlPath, query) {
     const [related] = await pool.query(`${PUBLIC_PRODUCTS} AND p.category = ? AND p.id <> ? ORDER BY p.created_date DESC LIMIT 8`, [p.category, p.id]);
     const description = (p.description || `${p.name} from Kamistor, Sacramento.`).slice(0, 155);
     return {
-      title: `${p.name} | Kamistor`,
+      title: `${p.name}${typeLabel(p) ? ` — ${typeLabel(p)}` : ''} | Kamistor`,
       description,
       image: p.images[0] ? abs(p.images[0]) : undefined,
       type: 'product',
@@ -260,9 +272,9 @@ ${faqs.length ? `<h2>Good to know</h2>${faqs.map(f => `<h3>${esc(f.question)}</h
     const guides = loadGuides();
     if (!parts[1]) {
       return {
-        title: 'Guides — Afghan & Pakistani Clothing, Eid Outfits, Sizing | Kamistor',
-        description: 'Practical guides to buying Afghan and Pakistani clothing in the USA: Eid and Nowruz outfits, sizing, and made-to-measure shalwar kameez.',
-        body: wrap(`<h1>Guides</h1><ul>${guides.map(g => `<li><a href="/guides/${esc(g.slug)}">${esc(g.title)}</a> — ${esc(g.description)}</li>`).join('')}</ul>`)
+        title: 'Guides — Afghan, Pakistani & Indian Clothing, Weddings, Eid & Sizing | Kamistor',
+        description: 'Guides to Afghan, Pakistani and Indian clothing in the USA: salwar kameez vs kurta, wedding guest outfits, Eid and Nowruz, sizing and made to measure.',
+        body: wrap(`<h1>Guides to Afghan, Pakistani &amp; Indian clothing</h1><ul>${guides.map(g => `<li><a href="/guides/${esc(g.slug)}">${esc(g.title)}</a> — ${esc(g.description)}</li>`).join('')}</ul>`)
       };
     }
     const g = guides.find(x => x.slug === parts[1]);
@@ -314,7 +326,7 @@ const loadTemplate = () => {
 function fillTemplate(page, urlPath) {
   const t = loadTemplate();
   const canonical = abs(page.canonical || urlPath);
-  const title = page.title || 'Kamistor | Clothing Store in Sacramento — Women, Men, Kids & Made to Measure';
+  const title = page.title || 'Kamistor | Afghan, Pakistani & Indian Clothing Store in Sacramento';
   const set = (html, re, value) => (re.test(html) ? html.replace(re, value) : html);
   let html = t;
   html = set(html, /<title>[\s\S]*?<\/title>/, `<title>${esc(title)}</title>`);

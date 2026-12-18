@@ -34,7 +34,7 @@ export default function Seo({ title, description, path = "/", image, type = "web
 
   useEffect(() => {
     const url = absoluteUrl(path);
-    const fullTitle = title || `${SITE.name} | Clothing Store in Sacramento, CA`;
+    const fullTitle = title || `${SITE.name} | Afghan, Pakistani & Indian Clothing Store in Sacramento`;
 
     // The server sends structured data with the first page; React manages it from here on
     document.head.querySelectorAll('script[type="application/ld+json"][data-ssr]').forEach(el => el.remove());

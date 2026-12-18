@@ -30,13 +30,13 @@ function GuideList() {
   return (
     <div className="bg-cream">
       <Seo
-        title="Guides — Afghan & Pakistani Clothing, Eid Outfits, Sizing | Kamistor"
-        description="Practical guides to buying Afghan and Pakistani clothing in the USA: Eid and Nowruz outfits, sizing, and made-to-measure shalwar kameez."
+        title="Guides — Afghan, Pakistani & Indian Clothing, Weddings, Eid & Sizing | Kamistor"
+        description="Guides to Afghan, Pakistani and Indian clothing in the USA: salwar kameez vs kurta, wedding guest outfits, Eid and Nowruz, sizing and made to measure."
         path={guideUrl()}
       />
       <header className="container-x border-b border-ink/10 pb-10 pt-14 md:pt-20">
         <p className="eyebrow">Guides</p>
-        <h1 className="mt-3 font-display text-5xl md:text-6xl">Good to know</h1>
+        <h1 className="mt-3 font-display text-5xl md:text-6xl">Guides to Afghan, Pakistani &amp; Indian clothing</h1>
         <p className="mt-4 max-w-2xl text-ink-soft">Straight answers about Afghan and Pakistani clothing — what to buy, how to size it, and when to order for Eid.</p>
       </header>
       <ul className="container-x grid gap-6 py-14 md:grid-cols-2">

@@ -33,8 +33,14 @@
           "If you are between sizes, or the outfit is for a wedding, made-to-measure is the safest choice: the garment is cut to your own measurements."
         ],
         "links": [
-          { "label": "Find your size", "to": "/SizeGuide" },
-          { "label": "How made-to-measure works", "to": "/guides/made-to-measure-shalwar-kameez" }
+          {
+            "label": "Find your size",
+            "to": "/SizeGuide"
+          },
+          {
+            "label": "How made-to-measure works",
+            "to": "/guides/made-to-measure-shalwar-kameez"
+          }
         ]
       },
       {
@@ -53,17 +59,38 @@
           "Kamistor is based in Sacramento, California, and ships from inside the US. You can shop ready-to-wear women's, men's and kids' clothing, or have a shalwar kameez or perahan tunban made to your measurements."
         ],
         "links": [
-          { "label": "Women's clothing", "to": "/women" },
-          { "label": "Men's clothing", "to": "/men" },
-          { "label": "Kids' clothing", "to": "/kids" },
-          { "label": "Made to measure", "to": "/CustomClothing" }
+          {
+            "label": "Women's clothing",
+            "to": "/women"
+          },
+          {
+            "label": "Men's clothing",
+            "to": "/men"
+          },
+          {
+            "label": "Kids' clothing",
+            "to": "/kids"
+          },
+          {
+            "label": "Made to measure",
+            "to": "/CustomClothing"
+          }
         ]
       }
     ],
     "faqs": [
-      { "q": "Do I pay customs on Afghan clothes bought from abroad?", "a": "Since August 29, 2025, small parcels entering the US are no longer duty-free, so duty may be charged. Orders shipped from inside the US do not go through customs." },
-      { "q": "What is the difference between a kuchi dress and an Afghan dress?", "a": "A kuchi dress is one style of Afghan dress, inspired by the Kuchi nomads, with heavy embroidery, coins and mirror work. 'Afghan dress' covers all traditional women's dresses." },
-      { "q": "Can I get an Afghan outfit made to my size?", "a": "Yes. With made-to-measure you enter your measurements and the garment is cut and sewn for you." }
+      {
+        "q": "Do I pay customs on Afghan clothes bought from abroad?",
+        "a": "Since August 29, 2025, small parcels entering the US are no longer duty-free, so duty may be charged. Orders shipped from inside the US do not go through customs."
+      },
+      {
+        "q": "What is the difference between a kuchi dress and an Afghan dress?",
+        "a": "A kuchi dress is one style of Afghan dress, inspired by the Kuchi nomads, with heavy embroidery, coins and mirror work. 'Afghan dress' covers all traditional women's dresses."
+      },
+      {
+        "q": "Can I get an Afghan outfit made to my size?",
+        "a": "Yes. With made-to-measure you enter your measurements and the garment is cut and sewn for you."
+      }
     ]
   },
   {
@@ -95,27 +122,67 @@
         "paragraphs": [
           "Embroidered lawn and chiffon suits are light and comfortable for Eid day. For evening visits and Nowruz gatherings, velvet or heavily embroidered pieces look festive. A matching dupatta finishes the look."
         ],
-        "links": [{ "label": "Women's suits", "to": "/women/suits" }, { "label": "Party & wedding wear", "to": "/women/party-wedding" }]
+        "links": [
+          {
+            "label": "Women's suits",
+            "to": "/women/suits"
+          },
+          {
+            "label": "Party & wedding wear",
+            "to": "/women/party-wedding"
+          }
+        ]
       },
       {
         "heading": "Ideas for men",
         "paragraphs": [
           "A crisp perahan tunban or shalwar kameez in white, cream or a soft colour is classic for Eid prayers. Add a waistcoat for family visits and photos. Made-to-measure gives the best fit across the shoulders and sleeves."
         ],
-        "links": [{ "label": "Men's shalwar kameez", "to": "/men/shalwar-kameez" }, { "label": "Waistcoats", "to": "/men/waistcoats" }, { "label": "Made to measure", "to": "/CustomClothing" }]
+        "links": [
+          {
+            "label": "Men's shalwar kameez",
+            "to": "/men/shalwar-kameez"
+          },
+          {
+            "label": "Waistcoats",
+            "to": "/men/waistcoats"
+          },
+          {
+            "label": "Made to measure",
+            "to": "/CustomClothing"
+          }
+        ]
       },
       {
         "heading": "Ideas for kids",
         "paragraphs": [
           "Choose soft fabrics and elastic waists so children stay comfortable all day. Sizes are by age, but check your child's height against the size chart."
         ],
-        "links": [{ "label": "Kids' clothing", "to": "/kids" }, { "label": "Size guide", "to": "/SizeGuide" }]
+        "links": [
+          {
+            "label": "Kids' clothing",
+            "to": "/kids"
+          },
+          {
+            "label": "Size guide",
+            "to": "/SizeGuide"
+          }
+        ]
       }
     ],
     "faqs": [
-      { "q": "When is Eid al-Fitr 2027?", "a": "Around March 9–10, 2027. The exact date depends on the sighting of the new moon." },
-      { "q": "When is Nowruz 2027?", "a": "Nowruz, the Afghan and Persian New Year, is on March 21, 2027." },
-      { "q": "How early should I order a custom Eid outfit?", "a": "Order made-to-measure outfits by mid-January 2027 so there is time to make, check and ship them before Eid." }
+      {
+        "q": "When is Eid al-Fitr 2027?",
+        "a": "Around March 9–10, 2027. The exact date depends on the sighting of the new moon."
+      },
+      {
+        "q": "When is Nowruz 2027?",
+        "a": "Nowruz, the Afghan and Persian New Year, is on March 21, 2027."
+      },
+      {
+        "q": "How early should I order a custom Eid outfit?",
+        "a": "Order made-to-measure outfits by mid-January 2027 so there is time to make, check and ship them before Eid."
+      }
     ]
   },
   {
@@ -142,20 +209,39 @@
         "paragraphs": [
           "Each measurement has a small picture showing exactly where the tape starts and ends: kameez length, chest, shoulder, collar, sleeve, shalwar length and hem width. Ask someone to help, keep the tape snug but not tight, and measure in inches or centimetres. Your measurements are saved for your next order."
         ],
-        "links": [{ "label": "Start your order", "to": "/CustomClothing" }]
+        "links": [
+          {
+            "label": "Start your order",
+            "to": "/CustomClothing"
+          }
+        ]
       },
       {
         "heading": "4. It is made, checked and shipped",
         "paragraphs": [
           "Your order is confirmed and given to a tailor with a due date. You can follow every stage — cutting, stitching, finishing — on the tracking page. When it is finished, photos are checked before it ships, and you get the tracking number by email."
         ],
-        "links": [{ "label": "Track an order", "to": "/TrackOrder" }]
+        "links": [
+          {
+            "label": "Track an order",
+            "to": "/TrackOrder"
+          }
+        ]
       }
     ],
     "faqs": [
-      { "q": "How long does a made-to-measure shalwar kameez take?", "a": "Each garment shows its own making time when you order. Allow extra time before Eid and weddings." },
-      { "q": "What if I don't know how to measure?", "a": "Every measurement has a picture showing where to measure from and to. You can also measure a shalwar kameez that already fits you well." },
-      { "q": "Can I order for someone else?", "a": "Yes. Enter their measurements; each order keeps its own measurement sheet." }
+      {
+        "q": "How long does a made-to-measure shalwar kameez take?",
+        "a": "Each garment shows its own making time when you order. Allow extra time before Eid and weddings."
+      },
+      {
+        "q": "What if I don't know how to measure?",
+        "a": "Every measurement has a picture showing where to measure from and to. You can also measure a shalwar kameez that already fits you well."
+      },
+      {
+        "q": "Can I order for someone else?",
+        "a": "Yes. Enter their measurements; each order keeps its own measurement sheet."
+      }
     ]
   },
   {
@@ -180,19 +266,252 @@
         "paragraphs": [
           "Compare your chest, waist and hips with the size chart. If they point to different sizes, choose the larger one so nothing is tight — a tailor can take it in. Relaxed styles can be one size smaller; slim styles one size larger."
         ],
-        "links": [{ "label": "Full size chart", "to": "/SizeGuide" }]
+        "links": [
+          {
+            "label": "Full size chart",
+            "to": "/SizeGuide"
+          }
+        ]
       },
       {
         "heading": "When to choose made-to-measure",
         "paragraphs": [
           "If you are between sizes, very tall or petite, or need the outfit for a wedding, made-to-measure is the safer choice."
         ],
-        "links": [{ "label": "Made to measure", "to": "/CustomClothing" }]
+        "links": [
+          {
+            "label": "Made to measure",
+            "to": "/CustomClothing"
+          }
+        ]
       }
     ],
     "faqs": [
-      { "q": "Are Pakistani sizes the same as US sizes?", "a": "No. Always compare your measurements with the size chart for the product rather than your usual US size." },
-      { "q": "How do I measure kameez length?", "a": "Measure from the highest point of the shoulder, next to the neck, straight down to where you want the hem to end." }
+      {
+        "q": "Are Pakistani sizes the same as US sizes?",
+        "a": "No. Always compare your measurements with the size chart for the product rather than your usual US size."
+      },
+      {
+        "q": "How do I measure kameez length?",
+        "a": "Measure from the highest point of the shoulder, next to the neck, straight down to where you want the hem to end."
+      }
+    ]
+  },
+  {
+    "slug": "salwar-kameez-shalwar-kameez-kurta-kurti",
+    "title": "Salwar Kameez vs Shalwar Kameez vs Kurta vs Kurti",
+    "description": "Salwar or shalwar, kurta or kurti, perahan tunban — what each South Asian outfit is, how Indian, Pakistani and Afghan names differ, and how to choose your size.",
+    "updated": "2026-12-18",
+    "intro": "Shoppers from India, Pakistan and Afghanistan often use different names for very similar clothes. This guide explains what each piece is, so you can find the right outfit whatever you call it.",
+    "sections": [
+      {
+        "heading": "Salwar or shalwar? The same outfit, two spellings",
+        "paragraphs": [
+          "Salwar kameez and shalwar kameez are the same outfit: a long tunic (the kameez) worn over loose trousers (the salwar or shalwar). “Shalwar” is the usual spelling in Pakistan and Afghanistan; “salwar” is more common in India and the UK. In India it is also called a salwar suit or Punjabi suit.",
+          "A women's set usually comes as a 3-piece suit — kameez, salwar and a matching dupatta — or a 2-piece without the dupatta. A men's shalwar kameez is a kameez and shalwar, often worn with a waistcoat."
+        ]
+      },
+      {
+        "heading": "The pieces, one by one",
+        "list": [
+          "Kameez: the long tunic, from hip length to below the knee, with side slits.",
+          "Salwar / shalwar: loose trousers gathered at the ankle. Wider in Pakistani and Afghan styles.",
+          "Churidar: slim trousers that bunch at the ankle, often worn with Indian kurtas and anarkalis.",
+          "Dupatta: a long scarf worn over the shoulders or head, in chiffon, silk, cotton or lawn.",
+          "Waistcoat: a sleeveless jacket worn over a men's kurta or shalwar kameez for Eid and weddings."
+        ]
+      },
+      {
+        "heading": "Kurta or kurti?",
+        "paragraphs": [
+          "A kurta is a long tunic, usually knee length, worn by men and women. A men's kurta with matching straight trousers is called kurta pajama — popular for Eid, Diwali, weddings and Jummah.",
+          "A kurti is a shorter women's tunic, around hip length, that pairs easily with jeans, palazzos or a shalwar. It is the go-to everyday piece for many Indian and Pakistani women."
+        ]
+      },
+      {
+        "heading": "The Afghan perahan tunban",
+        "paragraphs": [
+          "The Afghan perahan tunban (پیراهن تنبان) is a close cousin of the shalwar kameez: a long, loose perahan over wide tunban trousers. It is usually longer and roomier than a Pakistani cut, and is often made to measure using Dari tailoring terms — qad (length), baghal (chest), shana (shoulder) and asteen (sleeve)."
+        ]
+      },
+      {
+        "heading": "Choosing your size",
+        "paragraphs": [
+          "Ready-to-wear sizes follow the Kamistor size chart in inches and centimetres. If you are between sizes, or want a longer kameez or a different fit, a made-to-measure shalwar kameez or perahan tunban is cut to your own measurements."
+        ],
+        "links": [
+          {
+            "label": "Size guide",
+            "to": "/SizeGuide"
+          },
+          {
+            "label": "Made to measure",
+            "to": "/CustomClothing"
+          }
+        ]
+      },
+      {
+        "heading": "Shop the styles",
+        "links": [
+          {
+            "label": "Women's salwar kameez",
+            "to": "/women/suits"
+          },
+          {
+            "label": "Kurtis",
+            "to": "/women/kurtis"
+          },
+          {
+            "label": "Men's kurta pajama",
+            "to": "/men/kurtas"
+          },
+          {
+            "label": "Men's shalwar kameez",
+            "to": "/men/shalwar-kameez"
+          },
+          {
+            "label": "Waistcoats",
+            "to": "/men/waistcoats"
+          }
+        ]
+      }
+    ],
+    "faqs": [
+      {
+        "q": "Is salwar kameez Indian or Pakistani?",
+        "a": "Both. The salwar kameez is worn across India, Pakistan and Afghanistan; the name is spelled “salwar” more often in India and “shalwar” in Pakistan and Afghanistan."
+      },
+      {
+        "q": "What is the difference between a kurta and a kurti?",
+        "a": "A kurta is a long, usually knee-length tunic for men or women. A kurti is a shorter women's tunic, around hip length, often worn with jeans or palazzos."
+      },
+      {
+        "q": "What is kurta pajama?",
+        "a": "A men's kurta worn with matching straight trousers (the pajama). It is a popular outfit for Eid, Diwali, weddings and Friday prayers."
+      },
+      {
+        "q": "Is a Punjabi suit the same as a salwar kameez?",
+        "a": "Yes. In India the salwar kameez is often called a Punjabi suit or salwar suit."
+      }
+    ]
+  },
+  {
+    "slug": "wedding-guest-outfits-pakistani-indian-afghan",
+    "title": "What to Wear to a Pakistani, Indian or Afghan Wedding",
+    "description": "Guest outfits for every event of a Pakistani, Indian or Afghan wedding — mehndi, nikah, sangeet, baraat — for women, men and kids, and colours to avoid.",
+    "updated": "2026-12-18",
+    "intro": "South Asian and Afghan weddings often run over several days, and each event has its own mood. Here is what guests usually wear, so you can plan an outfit for every invitation.",
+    "sections": [
+      {
+        "heading": "Know which event you are going to",
+        "list": [
+          "Mehndi or henna night: bright and festive — yellow, green, orange and pink, with light embroidery or mirror work.",
+          "Haldi (Indian weddings): yellow is traditional, and outfits can get stained, so wear something easy to wash.",
+          "Sangeet (Indian weddings): music and dancing — a comfortable, colourful outfit you can move in.",
+          "Nikah: elegant and modest, usually with a dupatta to cover the head in a mosque.",
+          "Baraat, walima or reception: the dressiest event — embroidered suits, gharara sets and rich fabrics.",
+          "Afghan engagement (shirini khori) and henna night: festive Afghan dresses and embroidered outfits."
+        ]
+      },
+      {
+        "heading": "Women guests",
+        "paragraphs": [
+          "An embroidered salwar kameez or 3-piece Pakistani suit works for almost every event. For the main day, choose a dressier party suit or a gharara set; for the mehndi, a bright suit or a lighter embroidered kurti with a dupatta. At Afghan weddings, embroidered and velvet Afghan dresses are a popular choice for guests."
+        ],
+        "links": [
+          {
+            "label": "Party & wedding wear",
+            "to": "/women/party-wedding"
+          },
+          {
+            "label": "Salwar kameez suits",
+            "to": "/women/suits"
+          },
+          {
+            "label": "Dupattas",
+            "to": "/women/dupattas"
+          }
+        ]
+      },
+      {
+        "heading": "Men guests",
+        "paragraphs": [
+          "A kurta pajama or shalwar kameez with an embroidered waistcoat is the classic guest outfit, smart enough for the nikah and the reception. At Afghan weddings many men wear a perahan tunban with a waistcoat. Heavily embellished sherwanis are usually worn by the groom, so guests tend to keep it simpler."
+        ],
+        "links": [
+          {
+            "label": "Men's kurta pajama",
+            "to": "/men/kurtas"
+          },
+          {
+            "label": "Men's shalwar kameez",
+            "to": "/men/shalwar-kameez"
+          },
+          {
+            "label": "Waistcoats",
+            "to": "/men/waistcoats"
+          }
+        ]
+      },
+      {
+        "heading": "Kids",
+        "paragraphs": [
+          "Girls look lovely in embroidered frocks or small salwar suits; boys in a kurta pajama or shalwar kameez with a waistcoat to match their father. Choose soft, washable fabrics for long evenings."
+        ],
+        "links": [
+          {
+            "label": "Girls",
+            "to": "/kids/girls"
+          },
+          {
+            "label": "Boys",
+            "to": "/kids/boys"
+          }
+        ]
+      },
+      {
+        "heading": "Colours and etiquette",
+        "list": [
+          "Many families prefer guests not to wear all white, which can be linked with mourning.",
+          "Avoid deep bridal red for the main day unless the family says otherwise, so you don't match the bride.",
+          "Bring a dupatta or scarf: you may need to cover your head in a mosque or gurdwara.",
+          "When in doubt, ask the family — dress codes vary by region and by family."
+        ]
+      },
+      {
+        "heading": "When to order",
+        "paragraphs": [
+          "Order ready-to-wear outfits at least two weeks before the wedding to allow for delivery and an exchange if the size isn't right. For a made-to-measure outfit, allow three to four weeks so it can be made, checked and shipped."
+        ],
+        "links": [
+          {
+            "label": "Made to measure",
+            "to": "/CustomClothing"
+          },
+          {
+            "label": "Size guide",
+            "to": "/SizeGuide"
+          }
+        ]
+      }
+    ],
+    "faqs": [
+      {
+        "q": "What should I wear to a Pakistani wedding as a guest?",
+        "a": "Women usually wear an embroidered salwar kameez, Pakistani party suit or gharara set; men wear a shalwar kameez or kurta pajama with a waistcoat. Choose brighter colours for the mehndi and dressier outfits for the baraat or walima."
+      },
+      {
+        "q": "Can I wear a salwar kameez to an Indian wedding?",
+        "a": "Yes. A salwar kameez or Punjabi suit is a classic choice for Indian wedding guests, especially for the mehndi, sangeet and ceremony."
+      },
+      {
+        "q": "What colours should wedding guests avoid?",
+        "a": "Many families prefer guests to avoid all-white outfits and deep bridal red on the main day. If you are unsure, ask the family."
+      },
+      {
+        "q": "What do men wear to an Afghan wedding?",
+        "a": "Many men wear a perahan tunban or shalwar kameez with a waistcoat; a suit is also common at the reception."
+      }
     ]
   }
 ]

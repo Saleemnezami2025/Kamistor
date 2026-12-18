@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { productTypeLabel } from "@/lib/productTitle";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Product } from "@/api/entities";
 import { CartItem } from "@/api/entities";
@@ -330,7 +331,7 @@ export default function ProductDetails() {
   return (
     <div className="min-h-screen">
       <Seo
-        title={`${product.name} | Kamistor`}
+        title={`${product.name}${productTypeLabel(product) ? ` — ${productTypeLabel(product)}` : ''} | Kamistor`}
         description={(product.description || `${product.name} from Kamistor, Sacramento.`).slice(0, 155)}
         path={productPath}
         image={productImages[0]}

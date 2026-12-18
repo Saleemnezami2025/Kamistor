@@ -81,7 +81,7 @@ export default function MobileHome({ tiles, featured = [] }) {
 
   return (
     <div className="pb-4">
-      <h1 className="sr-only">Kamistor, Sacramento clothing store — Afghan and Pakistani clothing for women, men and kids</h1>
+      <h1 className="sr-only">Kamistor — Afghan, Pakistani &amp; Indian clothing store in Sacramento for women, men and kids</h1>
 
       {/* Search */}
       <form onSubmit={submit} role="search" className="px-4 pb-1 pt-2">

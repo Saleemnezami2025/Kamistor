@@ -44,7 +44,7 @@ export default function HeroSection() {
                 className="mt-2 font-display text-[3rem] font-medium leading-[0.98] tracking-[-0.01em] sm:text-6xl xl:text-[5rem] animate-rise"
                 style={delay(0.12)}
               >
-                <span className="sr-only">Kamistor, Sacramento clothing store — </span>
+                <span className="sr-only">Kamistor — Afghan, Pakistani &amp; Indian clothing store in Sacramento. </span>
                 Dressed for every <em className="font-normal text-rose-600">celebration</em>
               </h1>
               <p className="mt-5 max-w-md text-[1.05rem] leading-relaxed text-ink-soft animate-rise" style={delay(0.2)}>
