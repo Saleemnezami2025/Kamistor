@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
+import AddressFields, { EMPTY_ADDRESS, normalizeAddress } from "@/components/AddressFields";
 import { validateGuestCart } from "@/lib/cart";
 import { useNavigate, useLocation } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
@@ -42,9 +43,7 @@ export default function CheckoutPage() {
   });
 
   // Address Information
-  const [shippingAddress, setShippingAddress] = useState({
-    street: '', city: '', state: '', zip: '', country: 'USA'
-  });
+  const [shippingAddress, setShippingAddress] = useState({ ...EMPTY_ADDRESS });
   const [billingSameAsShipping, setBillingSameAsShipping] = useState(true);
   const [billingAddress, setBillingAddress] = useState({
     street: '', city: '', state: '', zip: '', country: 'USA'
@@ -88,7 +87,7 @@ export default function CheckoutPage() {
         // Pre-fill address if available
         if (currentUser.shipping_addresses && currentUser.shipping_addresses.length > 0) {
           const defaultAddress = currentUser.shipping_addresses.find(a => a.is_default) || currentUser.shipping_addresses[0];
-          setShippingAddress(defaultAddress);
+          setShippingAddress(normalizeAddress(defaultAddress));
         }
         } catch (authError) {
           // Expired/invalid token - proceed as guest with the browser cart
@@ -239,8 +238,10 @@ export default function CheckoutPage() {
     }
 
     const isPickup = delivery === 'pickup' && pickupAllowed;
-    if (!isPickup && (!shippingAddress.street.trim() || !shippingAddress.city.trim() || !shippingAddress.zip.trim())) {
-      setError("Please fill in complete shipping address.");
+    const addr = normalizeAddress(shippingAddress);
+    const usAddress = !addr.country || /^(us|usa|united states)/i.test(addr.country.trim());
+    if (!isPickup && (!addr.street.trim() || !addr.city.trim() || !addr.zip.trim() || (usAddress && !addr.state.trim()))) {
+      setError(`Please fill in your street, city, ${usAddress ? 'state, ' : ''}and ZIP code.`);
       setLoading(false);
       return;
     }
@@ -393,6 +394,8 @@ export default function CheckoutPage() {
                     <Label htmlFor="name">Full Name *</Label>
                     <Input
                       id="name"
+                      name="name"
+                      autoComplete="name"
                       value={customerInfo.name}
                       onChange={(e) => setCustomerInfo({...customerInfo, name: e.target.value})}
                       placeholder="John Doe"
@@ -403,6 +406,8 @@ export default function CheckoutPage() {
                     <Label htmlFor="email">Email Address *</Label>
                     <Input
                       id="email"
+                      name="email"
+                      autoComplete="email"
                       type="email"
                       value={customerInfo.email}
                       onChange={(e) => setCustomerInfo({...customerInfo, email: e.target.value})}
@@ -415,6 +420,9 @@ export default function CheckoutPage() {
                   <Label htmlFor="phone">Phone Number</Label>
                   <Input
                     id="phone"
+                    name="tel"
+                    type="tel"
+                    autoComplete="tel"
                     value={customerInfo.phone}
                     onChange={(e) => setCustomerInfo({...customerInfo, phone: e.target.value})}
                     placeholder="+1 (555) 123-4567"
@@ -484,54 +492,8 @@ export default function CheckoutPage() {
               <CardHeader>
                 <CardTitle>Shipping Address</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="street">Street Address *</Label>
-                  <Input
-                    id="street"
-                    value={shippingAddress.street}
-                    onChange={(e) => setShippingAddress({...shippingAddress, street: e.target.value})}
-                    placeholder="123 Main Street"
-                  />
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="city">City *</Label>
-                    <Input
-                      id="city"
-                      value={shippingAddress.city}
-                      onChange={(e) => setShippingAddress({...shippingAddress, city: e.target.value})}
-                      placeholder="Sacramento"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="state">State</Label>
-                    <Input
-                      id="state"
-                      value={shippingAddress.state}
-                      onChange={(e) => setShippingAddress({...shippingAddress, state: e.target.value})}
-                      placeholder="NY"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="zip">ZIP Code *</Label>
-                    <Input
-                      id="zip"
-                      value={shippingAddress.zip}
-                      onChange={(e) => setShippingAddress({...shippingAddress, zip: e.target.value})}
-                      placeholder="10001"
-                    />
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="country">Country</Label>
-                  <Input
-                    id="country"
-                    value={shippingAddress.country}
-                    onChange={(e) => setShippingAddress({...shippingAddress, country: e.target.value})}
-                    placeholder="USA"
-                  />
-                </div>
+              <CardContent>
+                <AddressFields value={shippingAddress} onChange={setShippingAddress} idPrefix="ship" />
               </CardContent>
             </Card>
             )}

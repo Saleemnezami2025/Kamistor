@@ -282,6 +282,7 @@ export default function OrderConfirmationPage() {
                 <div className="text-sm text-gray-700 space-y-1">
                   <p className="font-semibold">{order.customer_name}</p>
                   <p>{order.shipping_address?.street}</p>
+                  {order.shipping_address?.apartment && <p>{order.shipping_address.apartment}</p>}
                   <p>{order.shipping_address?.city}, {order.shipping_address?.state} {order.shipping_address?.zip}</p>
                   <p>{order.shipping_address?.country}</p>
                 </div>

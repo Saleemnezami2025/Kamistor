@@ -369,6 +369,7 @@ function OrderDetail({ order, tailors, onUpdated }) {
           <p className="text-sm text-gray-600">{order.customer_phone}</p>
           <p className="mt-2 text-sm text-gray-600">
             {address.street}<br />
+            {(address.apartment || address.address2) && <>{address.apartment || address.address2}<br /></>}
             {[address.city, address.state, address.zip].filter(Boolean).join(', ')}<br />
             {address.country}
           </p>

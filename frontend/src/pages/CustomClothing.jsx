@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import AddressFields from "@/components/AddressFields";
 import { Link } from "react-router-dom";
 import { ConsultationButton } from "../components/Consultation";
 import { createPageUrl } from "@/utils";
@@ -35,7 +36,7 @@ const EMPTY_ORDER = {
   customer_name: "",
   customer_email: "",
   customer_phone: "",
-  customer_address: { street: "", city: "", state: "", zip: "", country: "United States" }
+  customer_address: { street: "", apartment: "", city: "", state: "", zip: "", country: "United States" }
 };
 
 export default function CustomClothing() {
@@ -115,7 +116,8 @@ export default function CustomClothing() {
       case 3: return Boolean(m?.qad_height && m?.baghal_chest && m?.shanah_shoulder && m?.asteen_sleeve);
       case 4: return true;
       case 5: return Boolean(orderData.customer_name && /\S+@\S+\.\S+/.test(orderData.customer_email) &&
-        orderData.customer_phone && a.street && a.city);
+        orderData.customer_phone && a.street && a.city && a.zip &&
+        (a.state || !/^(us|usa|united states)/i.test(String(a.country || 'us').trim())));
       default: return false;
     }
   };
@@ -290,14 +292,14 @@ export default function CustomClothing() {
                 <Field id="name" label="Full name" value={orderData.customer_name} onChange={v => update({ customer_name: v })} autoComplete="name" />
                 <Field id="email" label="Email" type="email" value={orderData.customer_email} onChange={v => update({ customer_email: v })} autoComplete="email" />
                 <Field id="phone" label="Phone" type="tel" value={orderData.customer_phone} onChange={v => update({ customer_phone: v })} autoComplete="tel" />
-                <Field id="country" label="Country" value={orderData.customer_address.country} onChange={v => updateAddress({ country: v })} autoComplete="country-name" />
                 <div className="md:col-span-2">
-                  <Field id="street" label="Street address" value={orderData.customer_address.street} onChange={v => updateAddress({ street: v })} autoComplete="street-address" />
-                </div>
-                <Field id="city" label="City" value={orderData.customer_address.city} onChange={v => updateAddress({ city: v })} autoComplete="address-level2" />
-                <div className="grid grid-cols-2 gap-5">
-                  <Field id="state" label="State" optional value={orderData.customer_address.state} onChange={v => updateAddress({ state: v })} autoComplete="address-level1" />
-                  <Field id="zip" label="ZIP" optional value={orderData.customer_address.zip} onChange={v => updateAddress({ zip: v })} autoComplete="postal-code" />
+                  <AddressFields
+                    value={orderData.customer_address}
+                    onChange={(addr) => updateAddress(addr)}
+                    idPrefix="mtm"
+                    inputClassName="rounded-none border-ink/20 bg-white focus-visible:ring-ink"
+                    labelClassName="text-ink-soft"
+                  />
                 </div>
               </div>
             </div>

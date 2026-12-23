@@ -36,6 +36,8 @@ app.use('/api/auth/google', rateLimit({ windowMs: 15 * 60 * 1000, max: 30 }));
 app.use('/api/upload', rateLimit({ windowMs: 60 * 60 * 1000, max: 150 }));
 // Live chat: shoppers can start a few chats and send a message every couple of seconds at most
 app.post('/api/chat/start', rateLimit({ windowMs: 60 * 60 * 1000, max: 20 }));
+// Address suggestions at checkout (each keystroke pause is one lookup)
+app.use('/api/address', rateLimit({ windowMs: 60 * 1000, max: 60 }));
 app.post(/^\/api\/chat\/[^/]+\/(messages|human)$/, rateLimit({ windowMs: 60 * 1000, max: 30 }));
 // Order tracking is public, so limit how fast numbers can be tried
 app.use(['/api/orders/track', '/api/custom-orders/track'], rateLimit({ windowMs: 15 * 60 * 1000, max: 40 }));
@@ -79,6 +81,7 @@ app.use('/api/notifications', require('./routes/notifications'));
 app.use('/api/admin', require('./routes/adminOverview'));
 app.use('/api/home-tiles', require('./routes/homeTiles'));
 app.use('/api/chat', require('./routes/chat'));
+app.use('/api/address', require('./routes/address'));
 app.use('/api/visitors', require('./routes/visitors'));
 
 // Sitemap, product feed and (when the site is built) crawler-readable pages for every address

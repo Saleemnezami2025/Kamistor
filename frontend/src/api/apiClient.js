@@ -546,6 +546,12 @@ export const chat = {
   adminSetStatus: async (id, status) => (await api.put(`/chat/admin/${id}`, { status })).data
 };
 
+// Address help at checkout (suggestions while typing, city/state from ZIP)
+export const address = {
+  suggest: async (q) => (await api.get('/address/suggest', { params: { q } })).data,
+  zip: async (zip) => (await api.get(`/address/zip/${zip}`)).data
+};
+
 // Contact form + newsletter
 export const messages = {
   contact: async (data) => {

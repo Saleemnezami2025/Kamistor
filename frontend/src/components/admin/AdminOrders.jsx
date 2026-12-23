@@ -499,6 +499,7 @@ export default function AdminOrders() {
                   ) : selectedOrder.shipping_address ? (
                     <div className="text-gray-700">
                       <p>{selectedOrder.shipping_address.street}</p>
+                      {(selectedOrder.shipping_address.apartment || selectedOrder.shipping_address.address2) && <p>{selectedOrder.shipping_address.apartment || selectedOrder.shipping_address.address2}</p>}
                       <p>
                         {selectedOrder.shipping_address.city}, {selectedOrder.shipping_address.state} {selectedOrder.shipping_address.zip}
                       </p>
