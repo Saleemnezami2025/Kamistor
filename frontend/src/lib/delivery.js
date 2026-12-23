@@ -12,10 +12,11 @@ const addBusinessDays = (from, days) => {
 
 const fmt = (d) => d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 
-// Standard US delivery: shipped within `handlingDays` business days, then 2–7 business days in transit
-export function deliveryWindow(handlingDays = 2, now = new Date()) {
-  const earliest = addBusinessDays(now, handlingDays + 2);
-  const latest = addBusinessDays(now, handlingDays + 7);
+// Standard US delivery, as the published policy says (POLICIES.standardDelivery: 10–20 business days).
+// `extraDays` adds time for items a seller ships themselves.
+export function deliveryWindow(extraDays = 0, now = new Date()) {
+  const earliest = addBusinessDays(now, 10 + extraDays);
+  const latest = addBusinessDays(now, 20 + extraDays);
   return { earliest, latest, label: `${fmt(earliest)} – ${fmt(latest)}` };
 }
 

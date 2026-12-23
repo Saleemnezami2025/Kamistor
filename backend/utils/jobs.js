@@ -122,8 +122,16 @@ async function subscriberUpdates() {
   }
 }
 
+// Once a day: the pages that change with the catalogue (home, shop, the AI guides) are re-announced via IndexNow
+let lastDailyPing = 0;
+async function dailyIndexPing() {
+  if (Date.now() - lastDailyPing < 24 * 60 * 60 * 1000) return;
+  lastDailyPing = Date.now();
+  require('./indexnow').pingIndexNow(['/', '/shop', '/llms.txt', '/llms-full.txt']);
+}
+
 async function runJobs() {
-  for (const job of [backInStock, cartReminders, reviewRequests, delayNotices, cleanSoldOutProducts, subscriberUpdates]) {
+  for (const job of [backInStock, cartReminders, reviewRequests, delayNotices, cleanSoldOutProducts, subscriberUpdates, dailyIndexPing]) {
     try {
       await job();
     } catch (error) {

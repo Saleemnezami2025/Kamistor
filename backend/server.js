@@ -84,6 +84,8 @@ app.use('/api/visitors', require('./routes/visitors'));
 // Sitemap, product feed and (when the site is built) crawler-readable pages for every address
 // AI assistants' guide to the store: /llms.txt and /llms-full.txt (built live from the database)
 require('./seo/llms').mountLlms(app);
+// IndexNow key file (instant indexing on Bing and other engines when products change)
+require('./utils/indexnow').mountIndexNow(app);
 const servingSite = require('./seo').mountSeo(app);
 require('./utils/slug').backfillProductSlugs().catch(error => console.error('Slug backfill failed:', error.message));
 // Automatic emails: back in stock, cart reminders, review requests, delay notices

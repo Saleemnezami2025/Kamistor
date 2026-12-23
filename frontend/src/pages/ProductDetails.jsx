@@ -621,7 +621,7 @@ export default function ProductDetails() {
 
             {/* Delivery promise: ships inside the US, estimated arrival, Eid order-by date */}
             {stockLeft > 0 && (() => {
-              const window = deliveryWindow(product.vendor_name ? 3 : 2);
+              const window = deliveryWindow(product.vendor_name ? 1 : 0);
               const season = upcomingSeason();
               return (
                 <div className="space-y-1.5 rounded-md border border-rose-100 px-4 py-3 text-sm">

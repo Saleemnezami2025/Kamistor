@@ -5,6 +5,7 @@
 //  - A photo is only deleted when nothing else uses it (another product, an order, the homepage,
 //    a category, a made-to-measure garment, a profile), so old orders keep their pictures.
 const fs = require('fs');
+const { pingIndexNow } = require('./indexnow');
 const path = require('path');
 const pool = require('../config/db');
 const { notify, notifyAdmins } = require('./notify');
@@ -40,7 +41,7 @@ async function cleanSoldOutProducts({ days = SOLD_OUT_DAYS } = {}) {
   await pool.query('UPDATE products SET sold_out_since = NULL WHERE stock > 0 AND sold_out_since IS NOT NULL');
 
   const [due] = await pool.query(
-    `SELECT p.id, p.name, p.images, p.vendor_id, v.user_id AS seller_user_id
+    `SELECT p.id, p.slug, p.category, p.name, p.images, p.vendor_id, v.user_id AS seller_user_id
        FROM products p LEFT JOIN vendors v ON v.id = p.vendor_id
       WHERE COALESCE(p.stock, 0) <= 0 AND p.sold_out_since < NOW() - make_interval(days => ?)
         AND NOT EXISTS (
@@ -56,6 +57,7 @@ async function cleanSoldOutProducts({ days = SOLD_OUT_DAYS } = {}) {
   let filesDeleted = 0;
   for (const p of due) {
     await pool.query('DELETE FROM products WHERE id = ?', [p.id]);
+    pingIndexNow([`/products/${p.slug || p.id}`, p.category ? `/${p.category}` : null]);
     removed.push(p.name);
     for (const file of parseJson(p.images, []).map(uploadedFile).filter(Boolean)) {
       try {

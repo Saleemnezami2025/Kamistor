@@ -82,14 +82,30 @@ const parseProduct = (p) => ({
 
 // ---------- Structured data ----------
 
+// Delivery price as the checkout charges it (Admin → Settings), refreshed every few minutes
+const PRICING = { freeOver: 150, flat: 10, at: 0 };
+async function refreshPricing() {
+  if (Date.now() - PRICING.at < 5 * 60 * 1000) return PRICING;
+  PRICING.at = Date.now();
+  try {
+    const [[st]] = await pool.query('SELECT free_shipping_threshold, shipping_cost FROM store_settings LIMIT 1');
+    if (st) {
+      PRICING.freeOver = Number(st.free_shipping_threshold) || 150;
+      PRICING.flat = Number(st.shipping_cost ?? 10);
+    }
+  } catch { /* keep the last known values */ }
+  return PRICING;
+}
+
+// Matches the published policy: processed in 1–2 business days, delivered in 10–20 business days
 const shippingDetails = (price) => ({
   '@type': 'OfferShippingDetails',
   shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'US' },
-  shippingRate: { '@type': 'MonetaryAmount', value: price >= 50 ? '0.00' : '10.00', currency: 'USD' },
+  shippingRate: { '@type': 'MonetaryAmount', value: price >= PRICING.freeOver ? '0.00' : money(PRICING.flat), currency: 'USD' },
   deliveryTime: {
     '@type': 'ShippingDeliveryTime',
-    handlingTime: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 3, unitCode: 'DAY' },
-    transitTime: { '@type': 'QuantitativeValue', minValue: 2, maxValue: 7, unitCode: 'DAY' }
+    handlingTime: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 2, unitCode: 'DAY' },
+    transitTime: { '@type': 'QuantitativeValue', minValue: 9, maxValue: 18, unitCode: 'DAY' }
   }
 });
 
@@ -169,6 +185,48 @@ const STATIC_PAGES = {
   '/Join': ['Sell on Kamistor or Sew for Kamistor | Partners', 'Sell your clothing on Kamistor or join as a tailor making made-to-measure shalwar kameez. Monthly payouts.', 'Work with Kamistor']
 };
 const NOINDEX = ['/cart', '/checkout', '/admin', '/adminlogin', '/adminsetup', '/atelier', '/seller', '/accountdashboard', '/wishlist', '/orderconfirmation', '/resetpassword'];
+
+// Made to measure: the garments on offer (live from the database) as a tailoring service
+async function madeToMeasure(title, description, h1) {
+  const [rows] = await pool.query(
+    "SELECT name, description, base_price, production_time_days FROM custom_products WHERE COALESCE(is_active, TRUE) AND COALESCE(approval_status, 'approved') = 'approved' ORDER BY sort_order, base_price"
+  ).catch(() => [[]]);
+  const garments = rows.filter(g => Number(g.base_price) > 0);
+  const url = abs('/CustomClothing');
+  const service = {
+    '@context': 'https://schema.org',
+    '@type': 'Service',
+    name: 'Made-to-measure shalwar kameez and perahan tunban',
+    serviceType: 'Made-to-measure tailoring',
+    description,
+    url,
+    provider: { '@type': 'OnlineStore', name: 'Kamistor', url: SITE_URL },
+    areaServed: { '@type': 'Country', name: 'United States' },
+    ...(garments.length ? {
+      hasOfferCatalog: {
+        '@type': 'OfferCatalog',
+        name: 'Made-to-measure garments',
+        itemListElement: garments.slice(0, 30).map(g => ({
+          '@type': 'Offer',
+          price: money(g.base_price),
+          priceCurrency: 'USD',
+          itemOffered: { '@type': 'Service', name: g.name, ...(g.description ? { description: String(g.description).slice(0, 300) } : {}) }
+        }))
+      }
+    } : {})
+  };
+  const crumbs = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: abs('/') },
+    { '@type': 'ListItem', position: 2, name: 'Made to measure', item: url }
+  ] };
+  const list = garments.length
+    ? `<h2>Garments you can order</h2><ul>${garments.slice(0, 30).map(g => `<li>${esc(g.name)} — from $${money(g.base_price)}${g.production_time_days ? `, made in about ${Number(g.production_time_days)} days` : ''}</li>`).join('')}</ul>`
+    : '';
+  return {
+    jsonLd: [service, crumbs],
+    body: wrap(`<h1>${esc(h1)}</h1><p>${esc(description)}</p>${list}<p><a href="/FitPromise">Our Fit Promise</a> · <a href="/guides/made-to-measure-shalwar-kameez">How made to measure works</a></p>`)
+  };
+}
 
 async function renderRoute(urlPath, query) {
   const parts = urlPath.split('/').filter(Boolean);
@@ -296,6 +354,7 @@ ${faqs.length ? `<h2>Good to know</h2>${faqs.map(f => `<h3>${esc(f.question)}</h
   const known = Object.keys(STATIC_PAGES).find(k => k.toLowerCase() === `/${first}`);
   if (known && parts.length === 1) {
     const [title, description, h1] = STATIC_PAGES[known];
+    if (known === '/CustomClothing') return { title, description, ...(await madeToMeasure(title, description, h1)) };
     return { title, description, body: wrap(`<h1>${esc(h1)}</h1><p>${esc(description)}</p>`) };
   }
   return { status: 404, title: 'Page not found | Kamistor', noindex: true, body: wrap('<h1>Page not found</h1><p><a href="/shop">Browse all clothing</a></p>') };
@@ -391,10 +450,7 @@ const GENDER = { women: 'female', men: 'male', kids: 'unisex' };
 async function googleFeed(req, res) {
   try {
     const [rows] = await pool.query(`${PUBLIC_PRODUCTS} ORDER BY p.created_date DESC`);
-    // Delivery price as the checkout charges it (Admin → Settings)
-    const [[st]] = await pool.query('SELECT free_shipping_threshold, shipping_cost FROM store_settings LIMIT 1').catch(() => [[null]]);
-    const freeOver = Number(st?.free_shipping_threshold) || 150;
-    const flat = Number(st?.shipping_cost ?? 10);
+    const { freeOver, flat } = await refreshPricing();
     const items = [];
     for (const r of rows) {
       const p = parseProduct(r);
@@ -454,6 +510,7 @@ function mountSeo(app) {
   app.use(express.static(DIST, { index: false, maxAge: '1h' }));
   app.get(/^\/(?!api\/|uploads\/).*/, async (req, res) => {
     try {
+      await refreshPricing();
       const target = await legacyRedirect(req.path, req.query);
       if (target) return res.redirect(301, target);
       const page = await renderRoute(req.path, req.query);

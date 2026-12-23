@@ -8,6 +8,9 @@ const requireRole = require('../middleware/roles');
 const { uploadImages, processUploadedFiles } = require('../config/multer');
 const { notify, notifyAdmins } = require('../utils/notify');
 const { uniqueProductSlug } = require('../utils/slug');
+const { pingIndexNow } = require('../utils/indexnow');
+// Product pages the engines should re-read (the product and its shop pages)
+const productUrls = (p) => [`/products/${p.slug || p.id}`, p.category ? `/${p.category}` : null, p.category && p.subcategory ? `/${p.category}/${p.subcategory}` : null];
 
 // Safe JSON parser - handles various formats
 const safeJsonParse = (value, defaultValue = []) => {
@@ -287,6 +290,7 @@ router.post('/', requireRole('admin', 'vendor'), uploadImages.array('images', 10
     if (approval === 'pending') {
       notifyAdmins({ title: 'New product to review', body: `${vendor.store_name}: ${f.name}`, url: '/Admin?tab=products' });
     }
+    if (approval === 'approved') pingIndexNow(productUrls({ slug, category: f.category, subcategory: f.subcategory }));
     res.json({ id, slug, approval_status: approval, message: approval === 'pending' ? 'Sent for review' : 'Product created' });
   } catch (error) {
     console.error('Product creation error:', error);
@@ -343,6 +347,7 @@ router.put('/:id', requireRole('admin', 'vendor'), uploadImages.array('images', 
         approval, Number(f.price) || 0, req.params.id
       ]
     );
+    if (approval === 'approved') pingIndexNow(productUrls({ slug: current?.slug, id: req.params.id, category: f.category, subcategory: f.subcategory }));
 
     if (vendor && approval === 'pending' && current.approval_status !== 'pending') {
       notifyAdmins({ title: 'Product changed — review again', body: `${vendor.store_name}: ${f.name}`, url: '/Admin?tab=products' });
@@ -361,7 +366,7 @@ router.put('/:id/review', admin, async (req, res) => {
     if (!status) return res.status(400).json({ error: 'Choose approve or reject' });
     const note = String(req.body.note || '').slice(0, 1000) || null;
     const [result] = await pool.query(
-      'UPDATE products SET approval_status = ?, review_note = ?, updated_date = NOW() WHERE id = ? RETURNING id, name, vendor_id',
+      'UPDATE products SET approval_status = ?, review_note = ?, updated_date = NOW() WHERE id = ? RETURNING id, slug, name, vendor_id, category, subcategory',
       [status, note, req.params.id]
     );
     const product = result.rows?.[0];
@@ -374,6 +379,7 @@ router.put('/:id/review', admin, async (req, res) => {
         url: '/Seller?tab=products'
       });
     }
+    pingIndexNow(productUrls(product));
     res.json({ message: status === 'approved' ? 'Approved' : 'Rejected' });
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -383,6 +389,7 @@ router.put('/:id/review', admin, async (req, res) => {
 // Delete product - admin, or the seller who owns it
 router.delete('/:id', requireRole('admin', 'vendor'), async (req, res) => {
   try {
+    const [[gone]] = await pool.query('SELECT id, slug, category, subcategory FROM products WHERE id = ?', [req.params.id]);
     if (req.user.role === 'vendor') {
       const vendor = await vendorOf(req.user.id);
       const [result] = await pool.query('DELETE FROM products WHERE id = ? AND vendor_id = ?', [req.params.id, vendor?.id || '']);
@@ -390,6 +397,7 @@ router.delete('/:id', requireRole('admin', 'vendor'), async (req, res) => {
     } else {
       await pool.query('DELETE FROM products WHERE id = ?', [req.params.id]);
     }
+    if (gone) pingIndexNow(productUrls(gone));
     res.json({ message: 'Product deleted' });
   } catch (error) {
     res.status(500).json({ error: error.message });
