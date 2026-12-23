@@ -1,6 +1,24 @@
-// Transactional email via Resend (https://resend.com). Without RESEND_API_KEY the message is
-// written to the server log instead, so every flow still works in development.
-const FROM = process.env.EMAIL_FROM || 'Kamistor <orders@kamistor.com>';
+// Customer email. Sent through Gmail (SMTP_USER + SMTP_PASS — a Google "app password") when those are set,
+// otherwise through Resend (RESEND_API_KEY). Without either, the message is written to the server log so
+// every flow still works in development. All mail comes from, and replies go to, the shop's address.
+const SHOP_EMAIL = process.env.SHOP_EMAIL || 'kamistor@gmail.com';
+const WHATSAPP = (process.env.WHATSAPP_NUMBER || '+447386031797').replace(/[^\d]/g, '');
+const FROM = process.env.EMAIL_FROM || `Kamistor <${process.env.SMTP_USER || SHOP_EMAIL}>`;
+
+let smtp = null;
+const smtpTransport = () => {
+  if (!process.env.SMTP_USER || !process.env.SMTP_PASS) return null;
+  if (!smtp) {
+    smtp = require('nodemailer').createTransport({
+      host: process.env.SMTP_HOST || 'smtp.gmail.com',
+      port: Number(process.env.SMTP_PORT) || 465,
+      secure: (Number(process.env.SMTP_PORT) || 465) === 465,
+      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
+    });
+  }
+  return smtp;
+};
+const emailReady = () => Boolean(smtpTransport() || process.env.RESEND_API_KEY);
 
 const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -9,21 +27,26 @@ const layout = (title, bodyHtml) => `<!doctype html><html><body style="margin:0;
 <table width="560" cellpadding="0" cellspacing="0" style="background:#fff;border:1px solid #F8BBD0;border-radius:8px">
 <tr><td style="padding:24px 28px;border-bottom:1px solid #FCE4EC;font-family:Georgia,serif;font-size:26px;color:#C2185B">Kamistor</td></tr>
 <tr><td style="padding:28px"><h1 style="margin:0 0 12px;font-family:Georgia,serif;font-weight:normal;font-size:24px">${escapeHtml(title)}</h1>${bodyHtml}</td></tr>
-<tr><td style="padding:18px 28px;border-top:1px solid #FCE4EC;font-size:12px;color:#8C7482">Kamistor · Sacramento, California · support@kamistor.com</td></tr>
+<tr><td style="padding:18px 28px;border-top:1px solid #FCE4EC;font-size:12px;color:#8C7482">Kamistor · Sacramento, California · <a href="mailto:${SHOP_EMAIL}" style="color:#8C7482">${SHOP_EMAIL}</a> · <a href="https://wa.me/${WHATSAPP}" style="color:#8C7482">WhatsApp</a></td></tr>
 </table></td></tr></table></body></html>`;
 
-async function sendEmail({ to, subject, title, html }) {
+async function sendEmail({ to, subject, title, html, headers }) {
   if (!to) return;
   const body = layout(title || subject, html);
-  if (!process.env.RESEND_API_KEY) {
+  const transport = smtpTransport();
+  if (!transport && !process.env.RESEND_API_KEY) {
     console.log(`[email:dev] to=${to} subject="${subject}"`);
     return;
   }
   try {
+    if (transport) {
+      await transport.sendMail({ from: FROM, replyTo: SHOP_EMAIL, to, subject, html: body, headers });
+      return;
+    }
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: FROM, to: [to], subject, html: body })
+      body: JSON.stringify({ from: FROM, reply_to: SHOP_EMAIL, to: [to], subject, html: body, headers })
     });
     if (!res.ok) console.error('[email] send failed', res.status, await res.text());
   } catch (error) {
@@ -39,16 +62,77 @@ const orderItemsTable = (items) => `<table width="100%" cellpadding="6" cellspac
 ${items.map(i => `<tr style="border-bottom:1px solid #FCE4EC"><td>${escapeHtml(i.product_name)}${i.size ? ` · ${escapeHtml(i.size)}` : ''}${i.color ? ` · ${escapeHtml(i.color)}` : ''} × ${i.quantity}</td><td align="right">${money(i.price * i.quantity)}</td></tr>`).join('')}
 </table>`;
 
-function orderReceived(order, { awaitingPayment }) {
+// The invoice: every item with its photo, size, colour, quantity and price, the totals and the address
+function invoiceHtml(order, { paid }) {
+  const addr = order.shipping_address || {};
+  const addressLines = addr.pickup
+    ? ['Local pickup in Sacramento']
+    : [order.customer_name, addr.street, addr.apartment, [addr.city, addr.state, addr.zip || addr.zipCode].filter(Boolean).join(', '), addr.country].filter(Boolean);
+  const date = new Date(order.created_date || Date.now()).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+  const rows = (order.items || []).map(i => `<tr style="border-bottom:1px solid #FCE4EC">
+<td width="64" style="padding:8px 8px 8px 0">${i.product_image && /^https?:/.test(i.product_image) ? `<img src="${escapeHtml(i.product_image)}" width="56" height="70" alt="" style="display:block;object-fit:cover;border-radius:4px">` : ''}</td>
+<td style="padding:8px 0;font-size:14px"><strong>${escapeHtml(i.product_name)}</strong><br><span style="color:#8C7482;font-size:12px">${[i.size && `Size ${escapeHtml(i.size)}`, i.color && escapeHtml(i.color), `Qty ${i.quantity}`, `${money(i.price)} each`].filter(Boolean).join(' · ')}</span></td>
+<td align="right" style="padding:8px 0;font-size:14px;white-space:nowrap">${money(Number(i.price) * Number(i.quantity))}</td></tr>`).join('');
+  const line = (label, value, bold) => `<tr><td style="padding:3px 0;font-size:14px${bold ? ';font-weight:bold' : ''}">${label}</td><td align="right" style="padding:3px 0;font-size:14px${bold ? ';font-weight:bold' : ''}">${value}</td></tr>`;
+  return `<table width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;color:#5C4452;margin-bottom:14px"><tr>
+<td valign="top"><strong style="color:#2B1420">Invoice / order</strong><br>${escapeHtml(order.order_number)}<br>${date}</td>
+<td valign="top" align="right"><strong style="color:#2B1420">${addr.pickup ? 'Collection' : 'Deliver to'}</strong><br>${addressLines.map(escapeHtml).join('<br>')}</td></tr></table>
+<p style="display:inline-block;margin:0 0 12px;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:bold;${paid ? 'background:#E8F5E9;color:#2E7D32">PAID' : 'background:#FFF3E0;color:#E65100">AWAITING PAYMENT'}</p>
+<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse">${rows}</table>
+<table width="100%" cellpadding="0" cellspacing="0" style="margin-top:10px">
+${line('Subtotal', money(order.subtotal))}
+${Number(order.discount_amount) > 0 ? line(`Discount${order.referral_code_used ? ` (${escapeHtml(order.referral_code_used)})` : ''}`, `−${money(order.discount_amount)}`) : ''}
+${line('Shipping', Number(order.shipping_cost) > 0 ? money(order.shipping_cost) : 'Free')}
+${Number(order.tax_amount) > 0 ? line('Sales tax', money(order.tax_amount)) : ''}
+${line('Total', money(order.total_amount), true)}
+</table>`;
+}
+
+function orderReceived(order, { awaitingPayment, paid = false }) {
+  const first = String(order.customer_name || '').split(' ')[0] || 'there';
   return sendEmail({
     to: order.customer_email,
-    subject: `Order ${order.order_number} received`,
-    title: `Thank you, ${order.customer_name.split(' ')[0]}`,
-    html: `<p>We've received your order <strong>${escapeHtml(order.order_number)}</strong>.</p>
-${awaitingPayment ? '<p>Online payment isn\'t switched on yet — we\'ll contact you shortly to arrange payment before your order ships.</p>' : ''}
-${orderItemsTable(order.items)}
-<p style="text-align:right;font-size:16px"><strong>Total ${money(order.total_amount)}</strong></p>
-<p>Track it any time: <a href="${site()}/TrackOrder?tracking=${encodeURIComponent(order.tracking_number)}" style="color:#C2185B">${escapeHtml(order.tracking_number)}</a></p>`
+    subject: paid ? `Payment received — invoice for order ${order.order_number}` : `Order ${order.order_number} received — your invoice`,
+    title: paid ? `Thank you, ${first} — you're all paid` : `Thank you, ${first}`,
+    html: `<p>${paid ? `We've received your payment for order <strong>${escapeHtml(order.order_number)}</strong> and we're preparing it now. Here is your invoice.` : `We've received your order <strong>${escapeHtml(order.order_number)}</strong>. Here is your invoice.`}</p>
+${awaitingPayment && !paid ? '<p>We\'ll contact you shortly to arrange payment before your order ships.</p>' : ''}
+${invoiceHtml(order, { paid })}
+<p style="margin-top:18px">Track it any time: <a href="${site()}/TrackOrder?tracking=${encodeURIComponent(order.order_number)}" style="color:#C2185B">${escapeHtml(order.order_number)}</a></p>
+<p style="font-size:13px;color:#8C7482">Questions? Reply to this email or message us on <a href="https://wa.me/${WHATSAPP}" style="color:#C2185B">WhatsApp</a>.</p>`
+  });
+}
+
+// Every step after that: being prepared, out for delivery, delivered, cancelled
+const ORDER_STEPS = {
+  processing: { subject: 'is being prepared', title: "We're preparing your order", text: "Good news — we're packing your order now. We'll email you again when it's on its way." },
+  out_for_delivery: { subject: 'is out for delivery', title: 'Out for delivery', text: 'Your order is out for delivery and should reach you soon.' },
+  delivered: { subject: 'has been delivered', title: 'Delivered', text: 'Your order has been delivered. We hope you love it! If anything isn\'t right, you can return unworn items within 30 days.' },
+  picked_up: { subject: 'has been picked up', title: 'Picked up — thank you!', text: 'Thank you for collecting your order. We hope you love it!' },
+  cancelled: { subject: 'has been cancelled', title: 'Your order was cancelled', text: 'Your order has been cancelled. If you already paid, your refund is on its way and usually appears within 5–7 business days.' }
+};
+function orderStatusUpdate(order, step, note) {
+  const s = ORDER_STEPS[step];
+  if (!s) return;
+  return sendEmail({
+    to: order.customer_email,
+    subject: `Your order ${order.order_number} ${s.subject}`,
+    title: s.title,
+    html: `<p>Hi ${escapeHtml(String(order.customer_name || '').split(' ')[0] || 'there')}, ${s.text}</p>
+${note ? `<p style="background:#FFF0F5;padding:10px 14px;border-radius:8px">${escapeHtml(note)}</p>` : ''}
+${orderItemsTable(order.items || [])}
+<p><a href="${site()}/TrackOrder?tracking=${encodeURIComponent(order.order_number)}" style="color:#C2185B">Track your order</a></p>`
+  });
+}
+
+// A new customer account
+function accountWelcome(user) {
+  return sendEmail({
+    to: user.email,
+    subject: 'Welcome to Kamistor — your account is ready',
+    title: `Welcome, ${escapeHtml(String(user.full_name || '').split(' ')[0] || 'friend')}`,
+    html: `<p>Your Kamistor account is ready. You can save favourites, check out faster and follow your orders.</p>
+<p><a href="${site()}/shop" style="display:inline-block;background:#C2185B;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none">Start shopping</a></p>
+<p style="font-size:13px;color:#8C7482">Need help? Chat with us on the website, reply to this email, or message us on <a href="https://wa.me/${WHATSAPP}" style="color:#C2185B">WhatsApp</a>.</p>`
   });
 }
 
@@ -157,7 +241,7 @@ function readyForPickup(order, details) {
 
 function passwordReset(user, token) {
   // Without an email service (development) the link is written to the server log so it can be tested
-  if (!process.env.RESEND_API_KEY) console.log(`[email:dev] reset link for ${user.email}: ${site()}/ResetPassword?token=${token}`);
+  if (!emailReady()) console.log(`[email:dev] reset link for ${user.email}: ${site()}/ResetPassword?token=${token}`);
   return sendEmail({
     to: user.email,
     subject: "Reset your Kamistor password",
@@ -218,6 +302,28 @@ function reviewRequest(order, products) {
   });
 }
 
+// Subscribers: what's new and what's reduced (sent at most twice a month by utils/jobs.js)
+function newsletterDigest(email, { arrivals, reduced }) {
+  const card = (p) => `<td width="50%" valign="top" style="padding:6px">
+<a href="${productLink(p)}" style="text-decoration:none;color:#2B1420">${p.image ? `<img src="${escapeHtml(p.image)}" width="240" alt="" style="display:block;width:100%;max-width:240px;border-radius:6px">` : ''}
+<span style="display:block;margin-top:6px;font-size:14px">${escapeHtml(p.name)}</span>
+<span style="display:block;font-size:14px;color:#C2185B"><strong>${money(p.price)}</strong>${p.was ? ` <s style="color:#8C7482">${money(p.was)}</s>` : ''}</span></a></td>`;
+  const grid = (list) => {
+    let out = '';
+    for (let i = 0; i < list.length; i += 2) out += `<tr>${card(list[i])}${list[i + 1] ? card(list[i + 1]) : '<td></td>'}</tr>`;
+    return `<table width="100%" cellpadding="0" cellspacing="0">${out}</table>`;
+  };
+  return sendEmail({
+    to: email,
+    subject: reduced.length ? `Price drops and new arrivals at Kamistor` : `New arrivals at Kamistor`,
+    title: reduced.length ? 'New prices and new pieces' : 'Just arrived',
+    headers: { 'List-Unsubscribe': `<${unsubscribeLink(email)}>` },
+    html: `${reduced.length ? `<h2 style="font-family:Georgia,serif;font-weight:normal;font-size:20px;margin:6px 0">Now reduced</h2>${grid(reduced)}` : ''}
+${arrivals.length ? `<h2 style="font-family:Georgia,serif;font-weight:normal;font-size:20px;margin:18px 0 6px">New arrivals</h2>${grid(arrivals)}` : ''}
+<p style="margin-top:18px"><a href="${site()}/shop" style="display:inline-block;background:#C2185B;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none">See the shop</a></p>${footer(email)}`
+  });
+}
+
 // Mail Order Rule: tell the customer when an order will be late, and that they may cancel for a full refund
 function delayNotice({ email, name, orderNumber, what, trackPath }) {
   return sendEmail({
@@ -230,4 +336,4 @@ function delayNotice({ email, name, orderNumber, what, trackPath }) {
   });
 }
 
-module.exports = { welcome, backInStock, cartReminder, reviewRequest, delayNotice, unsubscribeLink, passwordReset, sendEmail, orderReceived, paymentReceived, customOrderUpdate, partnerApplicationReceived, partnerApplicationDecision, sellerShipped, orderShipped, readyForPickup };
+module.exports = { emailReady, SHOP_EMAIL, orderStatusUpdate, accountWelcome, newsletterDigest, welcome, backInStock, cartReminder, reviewRequest, delayNotice, unsubscribeLink, passwordReset, sendEmail, orderReceived, paymentReceived, customOrderUpdate, partnerApplicationReceived, partnerApplicationDecision, sellerShipped, orderShipped, readyForPickup };

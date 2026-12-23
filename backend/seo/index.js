@@ -363,6 +363,9 @@ async function sitemap(req, res) {
       ...subs.map(s => ({ loc: categoryPath(s.parent_category, s.slug), lastmod: day(s.updated_date) })),
       { loc: '/CustomClothing', priority: '0.9' },
       { loc: '/guides' },
+      // The store's guide for AI assistants (answer engines read these)
+      { loc: '/llms.txt', lastmod: day(new Date()), priority: '0.5' },
+      { loc: '/llms-full.txt', lastmod: day(new Date()), priority: '0.5' },
       ...loadGuides().map(g => ({ loc: `/guides/${g.slug}`, lastmod: g.updated, priority: '0.8' })),
       ...['/SizeGuide', '/FitPromise', '/FAQ', '/ContactUs', '/Returns', '/TrackOrder', '/Join', '/privacy', '/terms', '/accessibility'].map(loc => ({ loc })),
       ...shops.map(s => ({ loc: `/shops/${s.slug}`, lastmod: day(s.updated_date) })),
@@ -388,6 +391,10 @@ const GENDER = { women: 'female', men: 'male', kids: 'unisex' };
 async function googleFeed(req, res) {
   try {
     const [rows] = await pool.query(`${PUBLIC_PRODUCTS} ORDER BY p.created_date DESC`);
+    // Delivery price as the checkout charges it (Admin → Settings)
+    const [[st]] = await pool.query('SELECT free_shipping_threshold, shipping_cost FROM store_settings LIMIT 1').catch(() => [[null]]);
+    const freeOver = Number(st?.free_shipping_threshold) || 150;
+    const flat = Number(st?.shipping_cost ?? 10);
     const items = [];
     for (const r of rows) {
       const p = parseProduct(r);
@@ -417,7 +424,7 @@ ${onSale ? `    <g:sale_price>${money(p.price)} USD</g:sale_price>\n` : ''}    <
     <g:product_type>${esc([titleCase(p.category), p.subcategory ? titleCase(p.subcategory) : null].filter(Boolean).join(' > '))}</g:product_type>
     <g:gender>${GENDER[p.category] || 'unisex'}</g:gender>
     <g:age_group>${p.category === 'kids' ? 'kids' : 'adult'}</g:age_group>
-${p.fiber_content ? `    <g:material>${esc(p.fiber_content.slice(0, 200))}</g:material>\n` : ''}${p.colors.length ? `    <g:color>${esc(p.colors.map(c => c.name).slice(0, 3).join('/'))}</g:color>\n` : ''}${size ? `    <g:size>${esc(size)}</g:size>\n    <g:size_system>US</g:size_system>\n` : ''}    <g:shipping><g:country>US</g:country><g:service>Standard</g:service><g:price>${p.price >= 50 ? '0.00' : '10.00'} USD</g:price></g:shipping>
+${p.fiber_content ? `    <g:material>${esc(p.fiber_content.slice(0, 200))}</g:material>\n` : ''}${p.colors.length ? `    <g:color>${esc(p.colors.map(c => c.name).slice(0, 3).join('/'))}</g:color>\n` : ''}${size ? `    <g:size>${esc(size)}</g:size>\n    <g:size_system>US</g:size_system>\n` : ''}    <g:shipping><g:country>US</g:country><g:service>Standard</g:service><g:price>${p.price >= freeOver ? '0.00' : money(flat)} USD</g:price></g:shipping>
   </item>`);
       }
     }

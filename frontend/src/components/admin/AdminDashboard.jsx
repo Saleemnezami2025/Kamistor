@@ -55,6 +55,7 @@ export default function AdminDashboard({ onOpen = () => {} }) {
   const a = data.attention || {};
   const todo = [
     [a.orders_to_ship, "paid orders to prepare and send", "orders"],
+    [a.chats_waiting, "live chats waiting for a reply", "livechat"],
     [a.messages_unread, "unread customer messages", "messages"],
     [a.custom_orders_action, "made-to-measure orders need a step from you", "custom_orders"],
     [a.orders_unpaid_old, "orders waiting for payment for over 2 days — follow up or cancel", "orders"],

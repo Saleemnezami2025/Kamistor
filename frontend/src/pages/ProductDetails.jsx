@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { saleInfo } from "@/lib/salePrice";
 import { productTypeLabel } from "@/lib/productTitle";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Product } from "@/api/entities";
@@ -467,8 +468,12 @@ export default function ProductDetails() {
             
             <div className="flex items-center gap-4">
               <span className="text-3xl font-bold text-pink-600 max-md:font-display max-md:text-[28px] max-md:font-semibold">${Number(product.price || 0).toFixed(2)}</span>
-              {product.sale && product.original_price && (
-                <span className="text-xl text-ink-muted line-through max-md:text-sm">${Number(product.original_price || 0).toFixed(2)}</span>
+              {saleInfo(product) && (
+                <>
+                  <span className="text-xl text-ink-muted line-through max-md:text-sm" aria-label={`Was $${saleInfo(product).was}`}>${saleInfo(product).was}</span>
+                  <span className="rounded-full bg-rose-600 px-2.5 py-0.5 text-sm font-bold text-white max-md:text-xs">-{saleInfo(product).percent}%</span>
+                  <span className="text-sm font-semibold text-emerald-700 max-md:text-xs">Save ${saleInfo(product).save}</span>
+                </>
               )}
               {product.rating_count > 0 && (
                 <a href="#reviews" className="flex items-center gap-1">

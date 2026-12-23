@@ -6,10 +6,10 @@ export const SITE = {
   name: 'Kamistor',
   tagline: 'Elegance in Pink',
   url: 'https://kamistor.com',
-  email: 'support@kamistor.com',
+  email: 'kamistor@gmail.com',
   phone: '',
   // WhatsApp number with country code, e.g. '+19165551234'. Empty = no WhatsApp button.
-  whatsapp: '',
+  whatsapp: '+447386031797',
   priceRange: '$$',
   logo: 'https://kamistor.com/images/kamistor-logo-trim.png',
   address: {

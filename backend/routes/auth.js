@@ -11,6 +11,7 @@ const QRCode = require('qrcode');
 const { verifyTotp, newTotpSecret, encryptText, decryptText, sha256 } = require('../utils/crypto');
 const emailService = require('../utils/email');
 const { recordLogin } = require('../utils/visitors');
+const { notifyAdmins } = require('../utils/notify');
 const { LANGS } = require('../utils/partnerMessages');
 
 // Compared against when an account doesn't exist, so failed sign-ins all take the same time
@@ -22,7 +23,7 @@ const signIn = (user) => ({
   token: jwt.sign(
     { id: user.id, email: user.email, role: user.role, tv: Number(user.token_version) || 0 },
     process.env.JWT_SECRET,
-    { expiresIn: ['tailor', 'vendor'].includes(user.role) ? '180d' : '7d' }
+    { expiresIn: ['tailor', 'vendor', 'admin'].includes(user.role) ? '180d' : '7d' }
   ),
   user: { id: user.id, email: user.email, full_name: user.full_name, role: user.role }
 });
@@ -54,6 +55,8 @@ router.post('/register', async (req, res) => {
       [id, email, hashedPassword, full_name, 'user']
     );
 
+    notifyAdmins({ title: 'New customer account', body: `${full_name || 'Someone'} · ${email}`, url: '/Admin?tab=customers' });
+    emailService.accountWelcome({ email, full_name });
     res.json(signIn({ id, email, full_name, role: 'user', token_version: 0 }));
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -163,6 +166,8 @@ router.post('/google', async (req, res) => {
         [id, email, full_name, 'user', String(payload.picture || '').slice(0, 1000) || null]
       );
       user = { id, email, full_name, role: 'user', token_version: 0 };
+      notifyAdmins({ title: 'New customer account (Google)', body: `${full_name || 'Someone'} · ${email}`, url: '/Admin?tab=customers' });
+      emailService.accountWelcome({ email, full_name });
     }
 
     recordLogin(req, { user, success: true, reason: 'Google' });

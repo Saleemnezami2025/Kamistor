@@ -17,7 +17,7 @@ app.use(cors({
   origin: corsOrigins(), // any origin in development; only the site's own address in production
   credentials: true,
   // X-Order-Key: a guest's private key for their own order (utils/orderAccess.js)
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Order-Key']
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Order-Key', 'X-Chat-Key']
 }));
 // Stripe webhooks must receive the raw body for signature checks, so this route comes before express.json()
 app.post('/api/payments/webhook', express.raw({ type: 'application/json' }), require('./routes/payments').webhook);
@@ -34,6 +34,9 @@ app.use('/api/auth/register', rateLimit({ windowMs: 60 * 60 * 1000, max: 10 }));
 app.use('/api/auth/google', rateLimit({ windowMs: 15 * 60 * 1000, max: 30 }));
 // File uploads: one account can't fill the disk
 app.use('/api/upload', rateLimit({ windowMs: 60 * 60 * 1000, max: 150 }));
+// Live chat: shoppers can start a few chats and send a message every couple of seconds at most
+app.post('/api/chat/start', rateLimit({ windowMs: 60 * 60 * 1000, max: 20 }));
+app.post(/^\/api\/chat\/[^/]+\/(messages|human)$/, rateLimit({ windowMs: 60 * 1000, max: 30 }));
 // Order tracking is public, so limit how fast numbers can be tried
 app.use(['/api/orders/track', '/api/custom-orders/track'], rateLimit({ windowMs: 15 * 60 * 1000, max: 40 }));
 // Guest bag checks and payment start/cancel
@@ -75,6 +78,7 @@ app.use('/api/payouts', require('./routes/payouts'));
 app.use('/api/notifications', require('./routes/notifications'));
 app.use('/api/admin', require('./routes/adminOverview'));
 app.use('/api/home-tiles', require('./routes/homeTiles'));
+app.use('/api/chat', require('./routes/chat'));
 app.use('/api/visitors', require('./routes/visitors'));
 
 // Sitemap, product feed and (when the site is built) crawler-readable pages for every address

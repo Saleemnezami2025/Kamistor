@@ -20,7 +20,8 @@ import {
         UserPlus,
         Wallet,
         Activity,
-        Inbox
+        Inbox,
+        MessagesSquare
       } from "lucide-react";
 import { adminOverview } from "@/api/apiClient";
 
@@ -28,6 +29,7 @@ export const ADMIN_MENU = [
   { section: "Store" },
   { id: "dashboard", label: "Dashboard", icon: BarChart3 },
   { id: "orders", label: "Orders", icon: ShoppingCart, badge: (a) => a.orders_to_ship },
+  { id: "livechat", label: "Live chat", icon: MessagesSquare, badge: (a) => a.chats_waiting },
   { id: "messages", label: "Messages", icon: Inbox, badge: (a) => a.messages_unread },
   { id: "products", label: "Products", icon: Package, badge: (a) => a.products_review },
   { id: "categories", label: "Categories", icon: Tag },
@@ -55,8 +57,13 @@ export function useAttention(activeTab) {
   const [attention, setAttention] = useState(null);
   useEffect(() => {
     let live = true;
-    adminOverview.attention().then(a => { if (live) setAttention(a); }).catch(() => {});
-    return () => { live = false; };
+    const load = () => adminOverview.attention().then(a => { if (live) setAttention(a); }).catch(() => {});
+    load();
+    // Keep the red counts fresh while admin is open (e.g. as a phone app), and when it comes back into view
+    const timer = setInterval(load, 60000);
+    const onVisible = () => document.visibilityState === 'visible' && load();
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { live = false; clearInterval(timer); document.removeEventListener('visibilitychange', onVisible); };
   }, [activeTab]);
   return attention;
 }

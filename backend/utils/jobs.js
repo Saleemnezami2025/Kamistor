@@ -3,10 +3,13 @@
 //  - cart reminder:  signed-in shoppers who left items in their bag 3+ hours ago (once a week at most)
 //  - review request: 3 days after an order is delivered
 //  - delay notices:  orders that missed their ship-by promise (FTC Mail Order Rule)
+//  - sold-out clean-up: products with no stock for 30 days are removed (utils/productCleanup.js)
+//  - subscriber updates: new arrivals and price drops, at most twice a month
 const pool = require('../config/db');
 const { parseJson } = require('./json');
 const email = require('./email');
 const { notifyAdmins } = require('./notify');
+const { cleanSoldOutProducts } = require('./productCleanup');
 
 const once = async (kind, ref, to) => {
   const [r] = await pool.query(
@@ -93,8 +96,34 @@ async function delayNotices() {
   }
 }
 
+// Subscribers: new arrivals and price drops, at most once per half-month (1st–15th, 16th–end),
+// only when there is something to show. Each subscriber gets it once per period (email_log).
+async function subscriberUpdates() {
+  const now = new Date();
+  const period = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${now.getDate() <= 15 ? 'a' : 'b'}`;
+  const pub = `COALESCE(p.approval_status, 'approved') = 'approved' AND (p.vendor_id IS NULL OR v.is_active = TRUE) AND p.stock > 0`;
+  const [arrivals] = await pool.query(
+    `SELECT p.id, p.slug, p.name, p.price, p.images FROM products p LEFT JOIN vendors v ON v.id = p.vendor_id
+      WHERE ${pub} AND p.created_date > NOW() - INTERVAL '15 days' ORDER BY p.created_date DESC LIMIT 6`);
+  const [reduced] = await pool.query(
+    `SELECT p.id, p.slug, p.name, p.price, p.original_price, p.images FROM products p LEFT JOIN vendors v ON v.id = p.vendor_id
+      WHERE ${pub} AND p.sale = TRUE AND p.original_price > p.price AND p.price_dropped_at > NOW() - INTERVAL '15 days'
+      ORDER BY p.price_dropped_at DESC LIMIT 6`);
+  if (!arrivals.length && !reduced.length) return;
+  const shape = (p) => ({ id: p.id, slug: p.slug, name: p.name, price: Number(p.price), was: p.original_price ? Number(p.original_price) : null, image: parseJson(p.images, [])[0] || null });
+  const content = { arrivals: arrivals.map(shape), reduced: reduced.map(shape) };
+  const [subs] = await pool.query(
+    `SELECT s.email FROM newsletter_subscribers s
+      WHERE s.is_active = TRUE AND NOT EXISTS (SELECT 1 FROM email_optouts o WHERE o.email = LOWER(s.email))`);
+  for (const { email: to } of subs) {
+    if (await once('digest', `${period}:${String(to).toLowerCase()}`.slice(0, 120), to)) {
+      await email.newsletterDigest(to, content);
+    }
+  }
+}
+
 async function runJobs() {
-  for (const job of [backInStock, cartReminders, reviewRequests, delayNotices]) {
+  for (const job of [backInStock, cartReminders, reviewRequests, delayNotices, cleanSoldOutProducts, subscriberUpdates]) {
     try {
       await job();
     } catch (error) {
@@ -108,4 +137,4 @@ function startJobs() {
   setInterval(runJobs, 15 * 60 * 1000).unref();
 }
 
-module.exports = { startJobs, runJobs };
+module.exports = { startJobs, runJobs, subscriberUpdates };

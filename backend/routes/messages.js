@@ -20,7 +20,7 @@ router.post('/contact', async (req, res) => {
       'INSERT INTO contact_messages (id, name, email, subject, message) VALUES (?, ?, ?, ?, ?)',
       [uuidv4(), name.slice(0, 255), email.slice(0, 255), (subject || '').slice(0, 255), message.slice(0, 5000)]
     );
-    notifyAdmins({ title: subject ? String(subject).slice(0, 80) : 'New contact message', body: `${name.slice(0, 60)} · ${email.slice(0, 80)}`, url: '/Admin?tab=customers' });
+    notifyAdmins({ title: subject ? String(subject).slice(0, 80) : 'New contact message', body: `${name.slice(0, 60)} · ${email.slice(0, 80)}`, url: '/Admin?tab=messages' });
     res.json({ message: 'Message received' });
   } catch (error) {
     res.status(500).json({ error: error.message });

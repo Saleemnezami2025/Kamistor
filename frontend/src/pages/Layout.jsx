@@ -6,6 +6,7 @@ import { ShoppingBag, User as UserIcon, Menu, X, Search, Heart, ChevronDown, Tru
 import { Toaster } from "@/components/ui/sonner";
 import { CartItem, Wishlist, User, Category, NewsletterSubscription } from "@/api/entities";
 import AIHelper from "../components/AIHelper";
+import ChatWidget from "../components/ChatWidget";
 import LoginModal from "../components/LoginModal";
 import { useSections } from "@/lib/sections";
 import { validateGuestCart, mergeGuestCartIntoAccount, countItems } from "@/lib/cart";
@@ -380,6 +381,8 @@ export default function Layout({ children, currentPageName }) {
       )}
 
       {showAIHelper && <AIHelper onClose={() => setShowAIHelper(false)} />}
+      {/* Live chat with Hadia (shopping assistant) and the Kamistor team */}
+      <ChatWidget user={user} />
       <EnhancedSearch isOpen={showSearch} onClose={() => setShowSearch(false)} />
       <LoginModal isOpen={showLoginModal} onClose={handleLoginModalClose} />
     </div>

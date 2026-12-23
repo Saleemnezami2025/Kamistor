@@ -75,7 +75,7 @@ export default function ProductForm({ product, initialData, onSave, onCancel, se
         colors: initialData.colors || [],
         images: initialData.images || [],
         sale: Boolean(initialData.sale),
-        original_price: initialData.original_price || 0,
+        original_price: initialData.original_price || '',
         stock: 0
       }));
       setImageFiles([]);
@@ -235,8 +235,11 @@ export default function ProductForm({ product, initialData, onSave, onCancel, se
       formDataToSend.append('subcategory', formData.subcategory || '');
       formDataToSend.append('stock', totalStock > 0 ? totalStock : formData.stock);
       formDataToSend.append('featured', formData.featured);
-      formDataToSend.append('sale', formData.sale);
-      formDataToSend.append('original_price', formData.sale ? Number(formData.original_price) : 0);
+      // On sale whenever an old price higher than today's price is filled in (the server checks this too)
+      const wasPrice = Number(formData.original_price) || 0;
+      const onSale = wasPrice > Number(formData.price);
+      formDataToSend.append('sale', onSale);
+      formDataToSend.append('original_price', onSale ? wasPrice : '');
       formDataToSend.append('tax_rate', Number(formData.tax_rate));
       if (formData.weight) formDataToSend.append('weight', formData.weight);
       
@@ -415,18 +418,62 @@ export default function ProductForm({ product, initialData, onSave, onCancel, se
           <CardTitle>Pricing & Stock</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="price">Price ($) *</Label>
+              <Label htmlFor="price">Price now ($) *</Label>
               <Input
                 id="price"
                 type="number"
                 step="0.01"
+                min="0.01"
                 value={formData.price}
                 onChange={(e) => handleInputChange("price", e.target.value)}
                 required
               />
+              <p className="text-xs text-gray-500">What the customer pays.</p>
             </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="original_price">Old price ($) <span className="font-normal text-gray-500">— optional</span></Label>
+              <Input
+                id="original_price"
+                type="number"
+                step="0.01"
+                min="0"
+                placeholder="e.g. 90.00"
+                value={formData.original_price}
+                onChange={(e) => handleInputChange("original_price", e.target.value)}
+              />
+              <p className="text-xs text-gray-500">
+                Shown crossed out next to the new price. Leave empty when the item isn't reduced.
+                Only use a price you really sold it at before — a made-up “was” price isn't allowed under US law.
+              </p>
+              {Number(formData.original_price) > 0 && Number(formData.price) > 0 && Number(formData.original_price) <= Number(formData.price) && (
+                <p className="text-xs font-medium text-amber-700">The old price must be higher than the price now, or it won't be shown.</p>
+              )}
+            </div>
+          </div>
+
+          {/* How the price looks on the product card */}
+          {Number(formData.price) > 0 && (
+            <div className="rounded-lg border bg-gray-50 p-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">On the product card</p>
+              <div className="mt-1 flex flex-wrap items-baseline gap-2">
+                <span className="text-xl font-semibold text-pink-700">${Number(formData.price).toFixed(2)}</span>
+                {Number(formData.original_price) > Number(formData.price) && (
+                  <>
+                    <span className="text-sm text-gray-500 line-through">${Number(formData.original_price).toFixed(2)}</span>
+                    <span className="rounded-full bg-pink-600 px-2 py-0.5 text-xs font-bold text-white">
+                      -{Math.round((1 - Number(formData.price) / Number(formData.original_price)) * 100)}%
+                    </span>
+                    <span className="text-xs text-gray-600">Save ${(Number(formData.original_price) - Number(formData.price)).toFixed(2)}</span>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
 
             <div className="space-y-2">
               <Label htmlFor="stock">Items in stock *</Label>
@@ -443,27 +490,6 @@ export default function ProductForm({ product, initialData, onSave, onCancel, se
             </div>
           </div>
 
-          <div className="flex items-center space-x-2">
-            <Switch
-              id="sale"
-              checked={formData.sale}
-              onCheckedChange={(val) => handleInputChange("sale", val)}
-            />
-            <Label htmlFor="sale">On Sale</Label>
-          </div>
-
-          {formData.sale && (
-            <div className="space-y-2">
-              <Label htmlFor="original_price">Original Price ($)</Label>
-              <Input
-                id="original_price"
-                type="number"
-                step="0.01"
-                value={formData.original_price}
-                onChange={(e) => handleInputChange("original_price", e.target.value)}
-              />
-            </div>
-          )}
 
           <p className="text-xs text-gray-500">Sales tax is added at checkout from the delivery address (Settings → Sales tax).</p>
         </CardContent>

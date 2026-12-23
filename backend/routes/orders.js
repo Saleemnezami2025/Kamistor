@@ -145,7 +145,7 @@ router.post('/', async (req, res) => {
       return res.status(400).json({ error: 'Order items are missing product ids' });
     }
     const [products] = await pool.query(
-      `SELECT p.id, p.name, p.price, p.images, p.sizes, p.vendor_id, p.approval_status,
+      `SELECT p.id, p.name, p.slug, p.price, p.images, p.sizes, p.vendor_id, p.approval_status,
               v.commission_rate, v.is_active AS vendor_active, v.store_name
        FROM products p LEFT JOIN vendors v ON v.id = p.vendor_id WHERE p.id IN (?)`,
       [productIds]
@@ -168,7 +168,9 @@ router.post('/', async (req, res) => {
       pricedItems.push({
         ...item,
         product_name: product.name,
-        product_image: item.product_image || images[0] || null,
+        // Always one of the product's own photos (a colour's photo if the shopper picked one), never a link from the browser
+        product_image: images.includes(item.product_image) ? item.product_image : images[0] || null,
+        product_slug: product.slug || null,
         price: Number(product.price),
         quantity,
         // Marketplace: who sells this line and the commission agreed at the time of sale
@@ -387,8 +389,15 @@ router.put('/:id', admin, async (req, res) => {
 
     // Tell the customer and the sellers
     if (markingPaid) {
-      email.orderReceived(order, { awaitingPayment: false });
+      // The invoice again, now marked PAID
+      email.orderReceived(order, { awaitingPayment: false, paid: true });
       onOrderPaid(order.id);
+    }
+    // An email for every other step the customer cares about
+    if (newStatus && newStatus !== order.status) {
+      if (newStatus === 'cancelled') email.orderStatusUpdate(order, 'cancelled', text(req.body.reason, 300) || null);
+      else if (newStatus === 'delivered') email.orderStatusUpdate(order, isPickup ? 'picked_up' : 'delivered');
+      else if (['processing', 'out_for_delivery'].includes(newStatus)) email.orderStatusUpdate(order, newStatus);
     }
     const ownItems = order.items.filter(i => !i.vendor_id);
     if (status === 'shipped' && order.status !== 'shipped') {

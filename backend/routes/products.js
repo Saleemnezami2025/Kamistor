@@ -111,9 +111,14 @@ const readForm = (req) => {
     images: [...existingImages, ...uploadedImageUrls],
     stock: stock || 0,
     featured: featured === 'true' || featured === true,
-    sale: sale === 'true' || sale === true,
-    // Blank form fields arrive as "" — store them as empty, not as invalid numbers
-    original_price: original_price === '' ? null : original_price,
+    // "Was" price: shown crossed out on cards. A sale only when the old price is really higher
+    // than today's price (a made-up "was" price is deceptive pricing under US/California law).
+    ...(() => {
+      const now = Number(price);
+      const was = Number(original_price);
+      const onSale = was > 0 && now > 0 && was > now;
+      return { sale: onSale, original_price: onSale ? Math.round(was * 100) / 100 : null };
+    })(),
     tax_rate: tax_rate === '' || tax_rate === undefined ? 0 : tax_rate,
     weight: weight === '' ? null : weight,
     style_tags: typeof style_tags === 'string' ? safeJsonParse(style_tags, []) : (style_tags || []),
@@ -324,7 +329,9 @@ router.put('/:id', requireRole('admin', 'vendor'), uploadImages.array('images', 
         featured = ?, sale = ?, original_price = ?, tax_rate = ?, weight = ?,
         style_tags = ?, occasion = ?, fit_type = ?, model_height = ?, model_size = ?, fit_notes = ?,
         fiber_content = ?, origin = ?, care_instructions = ?,
-        approval_status = ?, updated_date = NOW()
+        approval_status = ?, updated_date = NOW(),
+        -- Remember price drops: subscribers hear about them in the next update email
+        price_dropped_at = CASE WHEN ?::numeric < price THEN NOW() ELSE price_dropped_at END
        WHERE id = ?`,
       [
         f.name, f.description, f.price, f.category, f.subcategory,
@@ -333,7 +340,7 @@ router.put('/:id', requireRole('admin', 'vendor'), uploadImages.array('images', 
         JSON.stringify(f.style_tags), JSON.stringify(f.occasion),
         f.fit_type, f.model_height, f.model_size, f.fit_notes,
         f.fiber_content, f.origin, f.care_instructions,
-        approval, req.params.id
+        approval, Number(f.price) || 0, req.params.id
       ]
     );
 

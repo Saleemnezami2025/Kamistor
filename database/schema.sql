@@ -776,3 +776,38 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS access_key VARCHAR(64);
 
 -- App language a person chose (tailor app: en, fa = Dari, ps = Pashto, ur = Urdu); their notifications use it too
 ALTER TABLE users ADD COLUMN IF NOT EXISTS language VARCHAR(5);
+
+-- When a product ran out of stock; products sold out for 30 days are removed automatically (utils/productCleanup.js)
+ALTER TABLE products ADD COLUMN IF NOT EXISTS sold_out_since TIMESTAMP;
+
+-- Live chat on the website: the shopper chats with the sales assistant (rules, no AI) and can ask for a person;
+-- the team answers from Admin -> Live chat. key_hash: the shopper's browser keeps the key, we keep only its hash.
+CREATE TABLE IF NOT EXISTS chat_conversations (
+    id VARCHAR(36) PRIMARY KEY,
+    created_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    key_hash VARCHAR(64) NOT NULL,
+    user_id VARCHAR(36),
+    name VARCHAR(120),
+    email VARCHAR(255),
+    language VARCHAR(5) DEFAULT 'en',
+    status VARCHAR(20) NOT NULL DEFAULT 'bot',
+    page VARCHAR(255),
+    last_message_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    unread_admin INT NOT NULL DEFAULT 0,
+    unread_customer INT NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS chat_conversations_last_idx ON chat_conversations (last_message_at DESC);
+CREATE TABLE IF NOT EXISTS chat_messages (
+    id BIGSERIAL PRIMARY KEY,
+    conversation_id VARCHAR(36) NOT NULL REFERENCES chat_conversations(id) ON DELETE CASCADE,
+    created_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    sender VARCHAR(10) NOT NULL,
+    body TEXT,
+    cards JSONB,
+    actions JSONB
+);
+CREATE INDEX IF NOT EXISTS chat_messages_conv_idx ON chat_messages (conversation_id, id);
+
+-- Last time a product's price went down (subscribers' update email lists recent price drops)
+ALTER TABLE products ADD COLUMN IF NOT EXISTS price_dropped_at TIMESTAMP;

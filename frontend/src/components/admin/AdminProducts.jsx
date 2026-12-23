@@ -317,6 +317,11 @@ export default function AdminProducts() {
                           {getTotalVariantStock(product) === 0 && (
                             <Badge variant="outline" className="text-xs text-red-600">Out of Stock</Badge>
                           )}
+                          {getTotalVariantStock(product) === 0 && product.sold_out_since && (() => {
+                            // Sold-out products are removed automatically after 30 days (restocking stops the clock)
+                            const left = Math.max(0, 30 - Math.floor((Date.now() - new Date(product.sold_out_since)) / 86400000));
+                            return <span className="text-[11px] text-red-700" title="Add stock to keep it">{left > 0 ? `Removed in ${left} day${left === 1 ? '' : 's'} unless restocked` : 'Removed at the next clean-up'}</span>;
+                          })()}
                         </div>
                       </td>
                       <td className="p-3">

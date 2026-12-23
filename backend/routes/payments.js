@@ -122,6 +122,8 @@ async function webhook(req, res) {
       if (paid) {
         email.orderReceived({ ...paid, items: parseJson(paid.items, []) }, { awaitingPayment: false });
         require('../utils/marketplace').onOrderPaid(paid.id);
+        // Card payment confirmed: tell the team it's ready to prepare
+        require('../utils/notify').notifyAdmins({ title: `Paid: order ${paid.order_number}`, body: `${paid.customer_name} paid $${Number(paid.total_amount).toFixed(2)} by card — ready to prepare.`, url: '/Admin?tab=orders' });
       }
     }
 

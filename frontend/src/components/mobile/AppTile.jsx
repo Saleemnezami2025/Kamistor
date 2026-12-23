@@ -1,11 +1,13 @@
 import React from "react";
+import { saleInfo } from "@/lib/salePrice";
 import { Link } from "react-router-dom";
 import { productUrl } from "@/utils/urls";
 
 // Light product tile for phone rows: photo, name, price. (No per-tile account calls.)
 export default function AppTile({ product }) {
   const price = Number(product.price || 0).toFixed(2);
-  const was = product.sale && product.original_price ? Number(product.original_price).toFixed(2) : null;
+  const sale = saleInfo(product);
+  const was = sale ? sale.was : null;
   const soldOut = Number(product.stock) === 0;
   return (
     <Link to={productUrl(product)} className="flex min-w-0 flex-col gap-1.5 active:scale-[0.98]">
@@ -16,9 +18,9 @@ export default function AppTile({ product }) {
           loading="lazy"
           className="h-full w-full object-cover object-top"
         />
-        {(product.sale || soldOut) && (
+        {(sale || soldOut) && (
           <span className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-[10px] font-bold ${soldOut ? "bg-ink/80 text-white" : "bg-rose-600 text-white"}`}>
-            {soldOut ? "Sold out" : "Sale"}
+            {soldOut ? "Sold out" : `-${sale.percent}%`}
           </span>
         )}
       </span>

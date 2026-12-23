@@ -1,0 +1,16 @@
+{
+  "id": "/Admin",
+  "name": "Kamistor Admin",
+  "short_name": "Kamistor Admin",
+  "description": "Run the Kamistor shop from your phone: orders, live chat, messages and new customers, with notifications.",
+  "start_url": "/Admin",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFF9FB",
+  "theme_color": "#4A0D26",
+  "icons": [
+    { "src": "/images/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/images/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

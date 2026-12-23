@@ -534,6 +534,18 @@ export const importer = {
   }
 };
 
+// Live chat (shopper side uses the chat's private key; team side uses the admin sign-in)
+export const chat = {
+  start: async (data) => (await api.post('/chat/start', data)).data,
+  messages: async (id, key, after = 0) => (await api.get(`/chat/${id}/messages`, { params: { after }, headers: { 'X-Chat-Key': key } })).data,
+  send: async (id, key, body, language) => (await api.post(`/chat/${id}/messages`, { body, language }, { headers: { 'X-Chat-Key': key } })).data,
+  human: async (id, key, data) => (await api.post(`/chat/${id}/human`, data, { headers: { 'X-Chat-Key': key } })).data,
+  adminList: async (status) => (await api.get('/chat/admin/conversations', { params: status ? { status } : {} })).data,
+  adminGet: async (id, after = 0) => (await api.get(`/chat/admin/${id}`, { params: { after } })).data,
+  adminSend: async (id, body) => (await api.post(`/chat/admin/${id}/messages`, { body })).data,
+  adminSetStatus: async (id, status) => (await api.put(`/chat/admin/${id}`, { status })).data
+};
+
 // Contact form + newsletter
 export const messages = {
   contact: async (data) => {

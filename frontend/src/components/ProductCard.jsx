@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { saleInfo } from "@/lib/salePrice";
 import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { productUrl } from "@/utils/urls";
@@ -10,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
 export default function ProductCard({ product }) {
+  const sale = saleInfo(product);
   const [isInWishlist, setIsInWishlist] = useState(false);
   const [user, setUser] = useState(null);
   const [loadingWishlist, setLoadingWishlist] = useState(false);
@@ -106,8 +108,8 @@ export default function ProductCard({ product }) {
 
             {/* Badges */}
             <div className="absolute bottom-3 left-3 flex flex-col gap-2">
-              {product.sale && (
-                <Badge className="rounded-full border-0 bg-rose-600 text-white hover:bg-rose-600">Sale</Badge>
+              {sale && (
+                <Badge className="rounded-full border-0 bg-rose-600 text-white hover:bg-rose-600">-{sale.percent}%</Badge>
               )}
               {product.stock === 0 && (
                 <Badge variant="secondary" className="rounded-full border-0 bg-ink/80 text-white">
@@ -148,10 +150,11 @@ export default function ProductCard({ product }) {
               <span className="font-display text-xl font-semibold text-rose-600">
                 ${Number(product.price || 0).toFixed(2)}
               </span>
-              {product.sale && product.original_price && (
-                <span className="text-sm text-ink-muted line-through">
-                  ${Number(product.original_price || 0).toFixed(2)}
-                </span>
+              {sale && (
+                <>
+                  <span className="text-sm text-ink-muted line-through" aria-label={`Was $${sale.was}`}>${sale.was}</span>
+                  <span className="text-xs font-semibold text-emerald-700">Save ${sale.save}</span>
+                </>
               )}
             </div>
 

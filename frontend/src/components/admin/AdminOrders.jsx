@@ -312,6 +312,7 @@ export default function AdminOrders() {
                   <tr className="border-b">
                     <th className="text-left p-3 font-semibold">Order #</th>
                     <th className="text-left p-3 font-semibold">Customer</th>
+                    <th className="text-left p-3 font-semibold">Items</th>
                     <th className="text-left p-3 font-semibold">Date</th>
                     <th className="text-left p-3 font-semibold">Total</th>
                     <th className="text-left p-3 font-semibold">Status</th>
@@ -340,6 +341,9 @@ export default function AdminOrders() {
                             <p className="font-medium">{order.customer_name}</p>
                             <p className="text-sm text-gray-600">{order.customer_email}</p>
                           </div>
+                        </td>
+                        <td className="p-3">
+                          <OrderItemThumbs items={order.items} />
                         </td>
                         <td className="p-3">
                           <div className="flex items-center gap-2 text-sm text-gray-600">
@@ -409,6 +413,44 @@ export default function AdminOrders() {
                 </div>
               </div>
 
+              {/* Order Items: what to pack, first */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <Package className="w-5 h-5" />
+                    Order Items
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    {selectedOrder.items && selectedOrder.items.length > 0 ? (
+                      selectedOrder.items.map((item, index) => (
+                        <div key={index} className="flex justify-between items-start gap-4 pb-4 border-b last:border-0">
+                          <ItemPhoto item={item} />
+                          <div className="min-w-0 flex-1">
+                            <p className="font-medium">{item.product_name}</p>
+                            {item.vendor_name && (
+                              <p className="text-xs text-gray-500">Sold & shipped by {item.vendor_name} · {item.commission_rate}% commission</p>
+                            )}
+                            <div className="flex gap-4 text-sm text-gray-600 mt-1">
+                              {item.size && <span>Size: {item.size}</span>}
+                              {item.color && <span>Color: {item.color}</span>}
+                              <span>Qty: {item.quantity}</span>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <p className="font-medium">${(Number(item.price || 0) * Number(item.quantity || 0)).toFixed(2)}</p>
+                            <p className="text-sm text-gray-600">${Number(item.price || 0).toFixed(2)} each</p>
+                          </div>
+                        </div>
+                      ))
+                    ) : (
+                      <p className="text-gray-500">No items in this order</p>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+
               <OrderActions
                 order={selectedOrder}
                 onDone={async () => {
@@ -465,43 +507,6 @@ export default function AdminOrders() {
                   ) : (
                     <p className="text-gray-500">No address provided</p>
                   )}
-                </CardContent>
-              </Card>
-
-              {/* Order Items */}
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-lg flex items-center gap-2">
-                    <Package className="w-5 h-5" />
-                    Order Items
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    {selectedOrder.items && selectedOrder.items.length > 0 ? (
-                      selectedOrder.items.map((item, index) => (
-                        <div key={index} className="flex justify-between items-start pb-4 border-b last:border-0">
-                          <div>
-                            <p className="font-medium">{item.product_name}</p>
-                            {item.vendor_name && (
-                              <p className="text-xs text-gray-500">Sold & shipped by {item.vendor_name} · {item.commission_rate}% commission</p>
-                            )}
-                            <div className="flex gap-4 text-sm text-gray-600 mt-1">
-                              {item.size && <span>Size: {item.size}</span>}
-                              {item.color && <span>Color: {item.color}</span>}
-                              <span>Qty: {item.quantity}</span>
-                            </div>
-                          </div>
-                          <div className="text-right">
-                            <p className="font-medium">${(Number(item.price || 0) * Number(item.quantity || 0)).toFixed(2)}</p>
-                            <p className="text-sm text-gray-600">${Number(item.price || 0).toFixed(2)} each</p>
-                          </div>
-                        </div>
-                      ))
-                    ) : (
-                      <p className="text-gray-500">No items in this order</p>
-                    )}
-                  </div>
                 </CardContent>
               </Card>
 
@@ -694,5 +699,36 @@ function OrderActions({ order, onDone }) {
         )}
       </CardContent>
     </Card>
+  );
+}
+
+// The product's photo for an order line (saved with the order), opening the product page.
+function ItemPhoto({ item, size = "h-24 w-20" }) {
+  const src = item.product_image || null;
+  const target = item.product_slug || item.product_id;
+  const box = `${size} shrink-0 overflow-hidden rounded-md border bg-gray-100`;
+  const img = src
+    ? <img src={src} alt={item.product_name} className="h-full w-full object-cover" loading="lazy" />
+    : <span className="grid h-full w-full place-items-center text-[10px] text-gray-400">No photo</span>;
+  return target
+    ? <a href={`/products/${target}`} target="_blank" rel="noreferrer" className={`${box} hover:ring-2 hover:ring-pink-500`} title="Open the product page">{img}</a>
+    : <span className={box}>{img}</span>;
+}
+
+// Small photos of what was ordered, for the orders list
+function OrderItemThumbs({ items }) {
+  const list = Array.isArray(items) ? items : [];
+  const count = list.reduce((n, i) => n + (Number(i.quantity) || 1), 0);
+  return (
+    <div className="flex items-center gap-1.5">
+      {list.slice(0, 3).map((item, i) => (
+        <span key={i} className="relative" title={`${item.product_name}${item.size ? ` · ${item.size}` : ''}${item.color ? ` · ${item.color}` : ''} × ${item.quantity}`}>
+          <ItemPhoto item={item} size="h-12 w-10" />
+          {Number(item.quantity) > 1 && <span className="absolute -right-1 -top-1 rounded-full bg-gray-900 px-1 text-[10px] font-bold leading-4 text-white">×{item.quantity}</span>}
+        </span>
+      ))}
+      {list.length > 3 && <span className="text-xs text-gray-500">+{list.length - 3}</span>}
+      <span className="ml-1 text-xs text-gray-500">{count} {count === 1 ? 'item' : 'items'}</span>
+    </div>
   );
 }
