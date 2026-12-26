@@ -46,8 +46,13 @@ async function notify(userIds, { title, body, url, key, vars }) {
       let msgTitle = title;
       let msgBody = body;
       if (key) {
-        const [[u]] = await pool.query('SELECT language FROM users WHERE id = ?', [userId]);
-        const translated = messageFor(key, u?.language, vars);
+        // The person's language; if it can't be read the English text is used — the notification still goes out.
+        // SELECT * so an older database without users.language still works. Tailors work in Afghanistan:
+        // until a tailor picks a language they get Dari.
+        const language = await pool.query('SELECT * FROM users WHERE id = ?', [userId])
+          .then(([rows]) => rows[0]?.language || (rows[0]?.role === 'tailor' ? 'fa' : null))
+          .catch(() => null);
+        const translated = messageFor(key, language, vars);
         if (translated) { msgTitle = translated.title; msgBody = translated.body; }
       }
       const id = uuidv4();

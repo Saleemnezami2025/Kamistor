@@ -146,8 +146,9 @@ export default function CartPage() {
   // Same rules as checkout and the server; tax is added at checkout
   const totals = calculateTotals(subtotal, storeSettings);
   const freeShippingThreshold = totals.freeShippingThreshold;
-  const shipping = totals.shipping;
-  const total = totals.subtotal + totals.shipping;
+  // Shipping depends on the country (worked out at checkout); US orders over the free amount ship free
+  const shipping = totals.shipping === 0 ? 0 : null;
+  const total = totals.subtotal;
 
   // Get cart products for recommendations
   const cartProducts = cartItems.map(item => products[item.product_id]).filter(Boolean);
@@ -247,7 +248,7 @@ export default function CartPage() {
                   </div>
                   <div className="flex justify-between">
                     <span>Shipping</span>
-                    <span className="font-medium">{shipping === 0 ? <span className="text-green-600">Free</span> : `$${shipping.toFixed(2)}`}</span>
+                    <span className="font-medium">{shipping === 0 ? <span className="text-green-600">Free in the US</span> : <span className="text-gray-500">At checkout</span>}</span>
                   </div>
                   <div className="border-t my-4"></div>
                   <div className="flex justify-between text-lg font-bold">
@@ -350,7 +351,7 @@ function PhoneBag({ loading, cartItems, products, subtotal, shipping, total, fre
           {/* Summary */}
           <dl className="mx-4 mt-3.5 space-y-2 rounded-2xl border border-rose-100 bg-white px-4 py-3.5 text-sm">
             <div className="flex justify-between"><dt className="text-ink-soft">Subtotal</dt><dd className="font-semibold">{money(subtotal)}</dd></div>
-            <div className="flex justify-between"><dt className="text-ink-soft">Shipping</dt><dd className={`font-semibold ${shipping === 0 ? "text-emerald-700" : ""}`}>{shipping === 0 ? "Free" : money(shipping)}</dd></div>
+            <div className="flex justify-between"><dt className="text-ink-soft">Shipping</dt><dd className={`font-semibold ${shipping === 0 ? "text-emerald-700" : ""}`}>{shipping === 0 ? "Free in the US" : "At checkout"}</dd></div>
             <div className="flex justify-between"><dt className="text-ink-soft">Sales tax</dt><dd className="text-ink-soft">At checkout</dd></div>
             <div className="flex justify-between border-t border-rose-100 pt-2"><dt className="font-bold">Total</dt><dd className="font-display text-[22px] font-semibold">{money(total)}</dd></div>
           </dl>

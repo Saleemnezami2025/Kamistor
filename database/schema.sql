@@ -811,3 +811,15 @@ CREATE INDEX IF NOT EXISTS chat_messages_conv_idx ON chat_messages (conversation
 
 -- Last time a product's price went down (subscribers' update email lists recent price drops)
 ALTER TABLE products ADD COLUMN IF NOT EXISTS price_dropped_at TIMESTAMP;
+
+-- Made-to-measure card payment (Stripe): the browser that placed the order holds its private key
+ALTER TABLE custom_orders ADD COLUMN IF NOT EXISTS access_key VARCHAR(64);
+ALTER TABLE custom_orders ADD COLUMN IF NOT EXISTS payment_reference VARCHAR(255);
+
+-- Shipping zones and prices by destination (Admin → Settings → Shipping zones).
+-- One row; until the admin saves, the starting prices in backend/utils/shipping.js are used.
+CREATE TABLE IF NOT EXISTS shipping_rates (
+    id VARCHAR(40) PRIMARY KEY,
+    zones JSONB NOT NULL,
+    updated_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);

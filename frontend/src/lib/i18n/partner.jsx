@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { auth } from "@/api/apiClient";
+import WORDS from "./garment-words.json";
 
 // Tailor app (Atelier) in the website's languages: English, Dari, Pashto and Urdu.
 // Dari, Pashto and Urdu read right to left. Prices, order numbers and measurements keep
@@ -14,6 +15,8 @@ export const LANGS = [
 ];
 const IDX = { en: 0, fa: 1, ps: 2, ur: 3 };
 const KEY = "kamistorLang";
+// Set once the tailor has picked a language on this phone (the big chooser is shown until then)
+export const CHOSEN = "kamistorLangChosen";
 
 // [English, Dari, Pashto, Urdu]
 const T = {
@@ -33,6 +36,9 @@ const T = {
   "loading": ["Loading…", "در حال بارگذاری…", "پورته کېږي…", "لوڈ ہو رہا ہے…"],
 
   // header and tabs
+  "lang.later": ["You can change it any time from the top of the app.", "هر وقت خواستید می‌توانید آن را از بالای اپلیکیشن تغییر دهید.", "هر وخت یې د اپلیکیشن له سره بدلولای شئ.", "آپ اسے کسی بھی وقت ایپ کے اوپر سے بدل سکتے ہیں۔"],
+  "head.language": ["Change language", "تغییر زبان", "ژبه بدلول", "زبان بدلیں"],
+  "row.open": ["Open order", "باز کردن فرمایش", "فرمایش پرانیستل", "آرڈر کھولیں"],
   "head.refresh": ["Refresh orders", "تازه کردن فرمایش‌ها", "فرمایشونه تازه کړئ", "آرڈر تازہ کریں"],
   "head.signOut": ["Sign out", "خروج", "وتل", "سائن آؤٹ"],
   "head.signOutConfirm": ["Sign out of the Atelier on this phone?", "از اتلیه در این تلفن خارج می‌شوید؟", "په دې تلیفون کې له اتلیې وځئ؟", "اس فون پر ایٹیلیئر سے سائن آؤٹ کریں؟"],
@@ -326,6 +332,9 @@ const T = {
 // Pashto month names (phones often don't have them built in)
 const PS_MONTHS = ["جنوري", "فبروري", "مارچ", "اپرېل", "مۍ", "جون", "جولای", "اګست", "سپتمبر", "اکتوبر", "نومبر", "ډسمبر"];
 
+// Order details (fabric, colour, collar, sleeves) in the tailor's language
+const wordKey = (v) => String(v || "").replace(/\(.*?\)/g, "").replace(/_/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+
 const fill = (text, vars) => (vars ? String(text).replace(/\{(\w+)\}/g, (m, k) => (vars[k] ?? m)) : text);
 
 const guessLang = () => {
@@ -335,7 +344,8 @@ const guessLang = () => {
   if (nav.startsWith("fa") || nav.startsWith("prs")) return "fa";
   if (nav.startsWith("ps")) return "ps";
   if (nav.startsWith("ur")) return "ur";
-  return "en";
+  // Kamistor's tailors work in Afghanistan: Dari unless the phone or the tailor says otherwise
+  return "fa";
 };
 
 const build = (lang) => {
@@ -355,7 +365,16 @@ const build = (lang) => {
     }
     try { return x.toLocaleDateString(meta.locale, opts); } catch { return x.toLocaleDateString(); }
   };
-  return { lang: meta.code, dir: meta.dir, locale: meta.locale, t, date };
+  // word("navy_blue") → "سرمه‌ای"; unknown words (a tailor's own fabric name) are shown as typed
+  const word = (v) => {
+    if (!v) return "";
+    const style = T[`style.${String(v)}`];
+    if (style) return style[i] || style[0];
+    const row = WORDS[wordKey(v)];
+    if (row) return row[i] || row[0];
+    return String(v).replace(/_/g, " ");
+  };
+  return { lang: meta.code, dir: meta.dir, locale: meta.locale, t, date, word };
 };
 
 const ENGLISH = { ...build("en"), setLang: () => {} };
@@ -384,6 +403,7 @@ export function PartnerI18n({ user, children }) {
     if (IDX[code] === undefined) return;
     setLangState(code);
     localStorage.setItem(KEY, code);
+    localStorage.setItem(CHOSEN, "1");
     // Saved on the account too: notifications are sent in this language
     if (localStorage.getItem("token")) auth.updateMe({ language: code }).catch(() => {});
   }, []);

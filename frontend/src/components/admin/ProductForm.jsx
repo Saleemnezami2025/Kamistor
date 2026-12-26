@@ -736,6 +736,19 @@ export default function ProductForm({ product, initialData, onSave, onCancel, se
               />
             </div>
             <div className="space-y-2">
+              <Label htmlFor="weight">Weight packed (kg) <span className="font-normal text-gray-500">(for shipping)</span></Label>
+              <Input
+                id="weight"
+                type="number"
+                min="0"
+                step="0.05"
+                inputMode="decimal"
+                placeholder="Empty = 0.6 kg (one outfit)"
+                value={formData.weight ?? ""}
+                onChange={(e) => handleInputChange("weight", e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
               <Label htmlFor="origin">Where it was made *</Label>
               <Select value={formData.origin || ""} onValueChange={(val) => handleInputChange("origin", val)}>
                 <SelectTrigger id="origin">

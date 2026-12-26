@@ -96,6 +96,89 @@ router.post('/cancel/:orderId', async (req, res) => {
   }
 });
 
+// ---------- Made-to-measure orders ----------
+// The browser that placed the order holds its private key (guests), or the signed-in customer / admin.
+async function canAccessCustomOrder(req, order) {
+  return canAccessOrder(req, { access_key: order.access_key, customer_email: order.customer_email });
+}
+
+router.post('/custom-checkout', async (req, res) => {
+  try {
+    if (!stripe) return res.status(503).json({ error: 'Online payment is not set up yet' });
+    const [rows] = await pool.query('SELECT * FROM custom_orders WHERE id = ?', [req.body.order_id]);
+    const order = rows[0];
+    if (!order || !(await canAccessCustomOrder(req, order))) return res.status(404).json({ error: 'Order not found' });
+    if (order.payment_status === 'paid') return res.status(409).json({ error: 'This order is already paid' });
+    if (order.status === 'cancelled') return res.status(409).json({ error: 'This order was cancelled' });
+    if (!(Number(order.price) > 0)) return res.status(409).json({ error: 'This order has no price yet' });
+
+    const details = [order.fabric_type, order.color].filter(Boolean).join(' · ');
+    const session = await stripe.checkout.sessions.create({
+      mode: 'payment',
+      line_items: [{
+        quantity: 1,
+        price_data: {
+          currency: 'usd',
+          unit_amount: cents(order.price),
+          product_data: { name: `Made to measure: ${order.garment_name || 'garment'}`, ...(details ? { description: details } : {}) }
+        }
+      }],
+      customer_email: order.customer_email,
+      client_reference_id: order.id,
+      metadata: { kind: 'custom', custom_order_id: order.id, order_number: order.order_number },
+      success_url: `${frontendUrl()}/CustomClothing?paid=${encodeURIComponent(order.order_number)}`,
+      cancel_url: `${frontendUrl()}/CustomClothing?unpaid=${order.id}`,
+      expires_at: Math.floor(Date.now() / 1000) + SESSION_MINUTES * 60
+    });
+    await pool.query('UPDATE custom_orders SET payment_reference = ? WHERE id = ?', [session.id, order.id]);
+    res.json({ url: session.url });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Shopper came back from Stripe without paying: the order is cancelled (nothing was charged)
+router.post('/custom-cancel/:orderId', async (req, res) => {
+  try {
+    const [rows] = await pool.query('SELECT * FROM custom_orders WHERE id = ?', [req.params.orderId]);
+    const order = rows[0];
+    if (!order || !order.payment_reference || !(await canAccessCustomOrder(req, order))) return res.status(404).json({ error: 'Order not found' });
+    if (order.payment_status === 'paid') return res.status(409).json({ error: 'This order is already paid' });
+    if (stripe && order.payment_reference.startsWith('cs_')) {
+      const session = await stripe.checkout.sessions.retrieve(order.payment_reference);
+      if (session.status === 'complete') return res.status(409).json({ error: 'Payment already completed' });
+      if (session.status === 'open') await stripe.checkout.sessions.expire(order.payment_reference);
+    }
+    await cancelUnpaidCustomOrder(order.id);
+    res.json({ cancelled: true });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+async function cancelUnpaidCustomOrder(id) {
+  const entry = { status: 'cancelled', at: new Date().toISOString(), by: 'Kamistor', role: 'system', note: 'Card payment was not completed' };
+  await pool.query(
+    `UPDATE custom_orders SET status = 'cancelled',
+       history = COALESCE(history, '[]'::jsonb) || ?::jsonb, updated_date = NOW()
+     WHERE id = ? AND payment_status <> 'paid' AND status = 'pending'`,
+    [JSON.stringify([entry]), id]
+  );
+}
+
+// Card payment confirmed for a made-to-measure order: now Kamistor (and the design's tailor) hear about it
+async function customOrderPaid(id, reference) {
+  const entry = { status: 'pending', at: new Date().toISOString(), by: 'Stripe', role: 'system', note: 'Paid by card' };
+  const [result] = await pool.query(
+    `UPDATE custom_orders SET payment_status = 'paid', payment_reference = ?,
+       history = COALESCE(history, '[]'::jsonb) || ?::jsonb, updated_date = NOW()
+     WHERE id = ? AND payment_status <> 'paid' RETURNING *`,
+    [reference, JSON.stringify([entry]), id]
+  );
+  const paid = result.rows?.[0];
+  if (paid) await require('./customOrders').announceCustomOrder(paid.id, { paid: true });
+}
+
 // Stripe -> us. Mounted with express.raw() in server.js so the signature can be verified.
 async function webhook(req, res) {
   if (!stripe || !process.env.STRIPE_WEBHOOK_SECRET) return res.status(503).send('Payments not configured');
@@ -108,6 +191,17 @@ async function webhook(req, res) {
 
   try {
     const session = event.data.object;
+    // Made-to-measure orders live in their own table
+    if (session.metadata?.kind === 'custom') {
+      const customId = session.metadata.custom_order_id || session.client_reference_id;
+      if (['checkout.session.completed', 'checkout.session.async_payment_succeeded'].includes(event.type) && session.payment_status === 'paid') {
+        await customOrderPaid(customId, session.payment_intent || session.id);
+      }
+      if (['checkout.session.expired', 'checkout.session.async_payment_failed'].includes(event.type)) {
+        await cancelUnpaidCustomOrder(customId);
+      }
+      return res.json({ received: true });
+    }
     const orderId = session.metadata?.order_id || session.client_reference_id;
 
     if (['checkout.session.completed', 'checkout.session.async_payment_succeeded'].includes(event.type) && session.payment_status === 'paid') {

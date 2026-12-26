@@ -191,7 +191,7 @@ export const orders = {
     const response = await api.get(`/orders/track/${encodeURIComponent(code)}`);
     return response.data;
   },
-  taxRate: async (state, city) => (await api.get('/orders/tax-rate', { params: { state, city } })).data,
+  taxRate: async (state, city, country) => (await api.get('/orders/tax-rate', { params: { state, city, country } })).data,
   create: async (data) => {
     const response = await api.post('/orders', data);
     const { access_key, ...order } = response.data || {};
@@ -523,7 +523,10 @@ export const payments = {
   cancel: async (orderId) => {
     const response = await api.post(`/payments/cancel/${orderId}`, {}, { headers: orderKeyHeader(orderId) });
     return response.data;
-  }
+  },
+  // Made-to-measure orders: the key comes from the order that was just placed
+  customCheckout: async (orderId, key) => (await api.post('/payments/custom-checkout', { order_id: orderId }, { headers: key ? { 'X-Order-Key': key } : {} })).data,
+  customCancel: async (orderId, key) => (await api.post(`/payments/custom-cancel/${orderId}`, {}, { headers: key ? { 'X-Order-Key': key } : {} })).data
 };
 
 // Product import from another website's product page (admin)
@@ -548,8 +551,16 @@ export const chat = {
 
 // Address help at checkout (suggestions while typing, city/state from ZIP)
 export const address = {
-  suggest: async (q) => (await api.get('/address/suggest', { params: { q } })).data,
-  zip: async (zip) => (await api.get(`/address/zip/${zip}`)).data
+  suggest: async (q, country) => (await api.get('/address/suggest', { params: { q, country } })).data,
+  zip: async (zip, country = 'US') => (await api.get(`/address/zip/${encodeURIComponent(zip)}`, { params: { country } })).data
+};
+
+// Shipping by destination country (checkout, cart, Admin → Settings)
+export const shipping = {
+  quote: async ({ address, items, subtotal }) => (await api.post('/shipping/quote', { address, items, subtotal })).data,
+  zones: async () => (await api.get('/shipping/zones')).data,
+  adminZones: async () => (await api.get('/shipping/admin/zones')).data,
+  saveZones: async (zones) => (await api.put('/shipping/admin/zones', { zones })).data
 };
 
 // Contact form + newsletter

@@ -20,6 +20,9 @@ const stateCode = (s) => {
 };
 
 async function taxRateFor(address = {}) {
+  // US sales tax only applies to US addresses (a Canadian "ON" or a UK county is not a US state)
+  const { countryCode } = require('./shipping');
+  if (countryCode(address) !== 'US') return { rate: 0, label: 'No US sales tax' };
   const state = stateCode(address.state);
   if (!state) return { rate: 0, label: 'No sales tax' };
   const city = String(address.city || '').trim();

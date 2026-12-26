@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
-import AddressFields, { EMPTY_ADDRESS, normalizeAddress } from "@/components/AddressFields";
+import AddressFields, { EMPTY_ADDRESS, normalizeAddress, addressComplete } from "@/components/AddressFields";
 import { validateGuestCart } from "@/lib/cart";
 import { useNavigate, useLocation } from 'react-router-dom';
 import { createPageUrl } from '@/utils';
@@ -10,7 +10,8 @@ import { Product } from '@/api/entities';
 import { Order } from '@/api/entities';
 import { ReferralCode } from '@/api/entities';
 import { StoreSettings } from '@/api/entities';
-import { auth, payments, orders } from '@/api/apiClient';
+import { auth, payments, orders, shipping } from '@/api/apiClient';
+import { countryName } from '@/lib/countries';
 import { calculateTotals, REFERRAL_DISCOUNT_PERCENT } from '@/lib/pricing';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -169,17 +170,35 @@ export default function CheckoutPage() {
       return;
     }
     const timer = setTimeout(() => {
-      const place = delivery === 'pickup' ? { state: 'CA', city: 'Sacramento' } : shippingAddress;
-      orders.taxRate(place.state, place.city).then(setTax).catch(() => {});
+      const place = delivery === 'pickup' ? { state: 'CA', city: 'Sacramento', country_code: 'US' } : normalizeAddress(shippingAddress);
+      orders.taxRate(place.state, place.city, place.country_code).then(setTax).catch(() => {});
     }, 400);
     return () => clearTimeout(timer);
-  }, [shippingAddress.state, shippingAddress.city, delivery]);
+  }, [shippingAddress.state, shippingAddress.city, shippingAddress.country_code, shippingAddress.country, delivery]);
+
+  // Shipping by destination country and parcel weight — the same quote the server charges
+  const shipCountry = normalizeAddress(shippingAddress).country_code;
+  const cartKey = cartItems.map(i => `${i.product_id}x${i.quantity}`).join(',');
+  const [shipQuote, setShipQuote] = useState(null);
+  useEffect(() => {
+    if (!cartItems.length) return;
+    let cancelled = false;
+    setShipQuote(q => (q && q.country === shipCountry ? q : null));
+    shipping.quote({ address: { country_code: shipCountry }, items: cartItems.map(i => ({ product_id: i.product_id, quantity: i.quantity })), subtotal })
+      .then(q => { if (!cancelled) setShipQuote(q); })
+      .catch(() => { if (!cancelled) setShipQuote({ country: shipCountry, failed: true }); });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shipCountry, cartKey, subtotal]);
 
   const totals = calculateTotals(subtotal, storeSettings, discountInfo ? discountInfo.discount_percent : 0, tax.rate);
   const discountAmount = totals.discount;
   // Local pickup in Sacramento is free (only for Kamistor's own items — sellers ship theirs)
   const pickupAllowed = cartItems.length > 0 && cartItems.every(item => !products.find(p => p.id === item.product_id)?.vendor_id);
-  const shippingCost = delivery === 'pickup' && pickupAllowed ? 0 : totals.shipping;
+  const isPickupNow = delivery === 'pickup' && pickupAllowed;
+  const quoteReady = isPickupNow || Boolean(shipQuote && shipQuote.available && !shipQuote.failed);
+  const shippingCost = isPickupNow ? 0 : (quoteReady ? shipQuote.cost : 0);
+  const shipDays = shipQuote?.available && shipQuote.max_days ? `${shipQuote.min_days}–${shipQuote.max_days} business days` : '';
   const taxAmount = totals.tax;
   const totalAmount = Math.round((totals.total - totals.shipping + shippingCost) * 100) / 100;
 
@@ -239,9 +258,9 @@ export default function CheckoutPage() {
 
     const isPickup = delivery === 'pickup' && pickupAllowed;
     const addr = normalizeAddress(shippingAddress);
-    const usAddress = !addr.country || /^(us|usa|united states)/i.test(addr.country.trim());
-    if (!isPickup && (!addr.street.trim() || !addr.city.trim() || !addr.zip.trim() || (usAddress && !addr.state.trim()))) {
-      setError(`Please fill in your street, city, ${usAddress ? 'state, ' : ''}and ZIP code.`);
+    const usAddress = addr.country_code === 'US';
+    if (!isPickup && !addressComplete(addr)) {
+      setError(usAddress ? 'Please fill in your street, city, state and ZIP code.' : 'Please fill in your street, city and postal code.');
       setLoading(false);
       return;
     }
@@ -467,7 +486,7 @@ export default function CheckoutPage() {
                 </CardHeader>
                 <CardContent className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Delivery method">
                   {[
-                    ['ship', 'Ship to me', shippingCost === 0 && delivery === 'ship' ? 'Free US shipping' : 'US shipping — free over $150'],
+                    ['ship', 'Ship to me', shipQuote?.available ? `${shipQuote.cost === 0 ? 'Free shipping' : `$${shipQuote.cost.toFixed(2)}`} to ${countryName(shipCountry)}${shipDays ? ` · ${shipDays}` : ''}` : 'Shipping worked out from your country'],
                     ['pickup', 'Pick up in Sacramento', "Free. We'll message you when it's ready, with the pickup place and time."]
                   ].map(([key, label, hint]) => (
                     <button
@@ -542,13 +561,22 @@ export default function CheckoutPage() {
                     </div>
                   )}
                   <div className="flex justify-between">
-                    <span>Shipping:</span>
-                    <span>{shippingCost === 0 ? 'Free' : `$${shippingCost.toFixed(2)}`}</span>
+                    <span>
+                      Shipping:
+                      {!isPickupNow && (
+                        <span className="block text-xs text-gray-500">
+                          {shipQuote?.available
+                            ? `To ${countryName(shipCountry)}${shipDays ? ` · ${shipDays}` : ''}${shipQuote.cost > 0 && shipQuote.free_over ? ` · free over $${Number(shipQuote.free_over).toFixed(0)}` : ''}`
+                            : shipQuote?.failed ? "Couldn't work out shipping — try again" : shipQuote ? `We don't ship to ${countryName(shipCountry)} yet` : 'Working it out…'}
+                        </span>
+                      )}
+                    </span>
+                    <span>{isPickupNow ? 'Free' : !quoteReady ? '—' : shippingCost === 0 ? 'Free' : `$${shippingCost.toFixed(2)}`}</span>
                   </div>
                   <div className="flex justify-between">
                     <span>
                       Tax:
-                      <span className="block text-xs text-gray-500">{tax.label || 'Enter your state to calculate'}</span>
+                      <span className="block text-xs text-gray-500">{tax.label || (shipCountry !== 'US' ? 'No US sales tax' : 'Enter your state to calculate')}</span>
                     </span>
                     <span>${taxAmount.toFixed(2)}</span>
                   </div>
@@ -556,6 +584,11 @@ export default function CheckoutPage() {
                     <span>Total:</span>
                     <span>${totalAmount.toFixed(2)}</span>
                   </div>
+                  {!isPickupNow && shipQuote?.available && (
+                    <p className="text-xs text-gray-500">
+                      Ships from our workshop in India. Import duties or taxes charged by your country, if any, are paid to the courier on delivery.
+                    </p>
+                  )}
                 </div>
               </CardContent>
             </Card>
@@ -601,7 +634,7 @@ export default function CheckoutPage() {
 
             <Button 
               onClick={handlePlaceOrder} 
-              disabled={loading} 
+              disabled={loading || !quoteReady} 
               className="w-full bg-pink-600 hover:bg-pink-700 h-12 text-lg"
             >
               {loading ? (

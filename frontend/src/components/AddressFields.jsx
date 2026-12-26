@@ -3,6 +3,7 @@ import { MapPin, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { address as addressApi } from "@/api/apiClient";
+import { COUNTRIES, countryName, toCountryCode } from "@/lib/countries";
 
 // US states and territories we ship to (value = postal code, which tax and shipping use)
 export const US_STATES = [
@@ -19,7 +20,10 @@ export const US_STATES = [
   ["VI", "U.S. Virgin Islands"], ["AA", "Armed Forces Americas"], ["AE", "Armed Forces Europe"], ["AP", "Armed Forces Pacific"]
 ];
 
-const isUS = (country) => !country || /^(us|usa|u\.s\.a?\.?|united states( of america)?)$/i.test(String(country).trim());
+// Countries where most addresses have no postal code
+const NO_POSTCODE = ['AE', 'QA', 'HK', 'MO', 'BS', 'BZ', 'FJ', 'GH', 'JM', 'KI', 'PA', 'SC', 'TV', 'UG', 'YE', 'ZW', 'AG', 'AO', 'AW', 'BF', 'BI', 'BJ', 'BO', 'BW', 'CF', 'CG', 'CD', 'CI', 'CK', 'CM', 'DJ', 'DM', 'ER', 'GD', 'GM', 'GQ', 'GY', 'KM', 'KN', 'LY', 'ML', 'MR', 'MW', 'NR', 'NU', 'QA', 'RW', 'SB', 'SL', 'SO', 'SR', 'ST', 'SY', 'TD', 'TF', 'TG', 'TK', 'TL', 'TO', 'VU'];
+export const postcodeRequired = (code) => !NO_POSTCODE.includes(code);
+const regionLabel = (code) => (code === 'US' ? 'State' : code === 'CA' ? 'Province' : code === 'GB' || code === 'IE' ? 'County' : code === 'AU' ? 'State / territory' : 'State / province / region');
 
 // A state typed or autofilled as a name ("California") becomes its code ("CA")
 export const toStateCode = (s) => {
@@ -31,19 +35,31 @@ export const toStateCode = (s) => {
   return byName ? byName[0] : v;
 };
 
-export const EMPTY_ADDRESS = { street: "", apartment: "", city: "", state: "", zip: "", country: "USA" };
+export const EMPTY_ADDRESS = { street: "", apartment: "", city: "", state: "", zip: "", country: "USA", country_code: "US" };
 
 // Saved or older addresses may use other names for the same parts
-export const normalizeAddress = (a = {}) => ({
-  ...EMPTY_ADDRESS,
-  ...a,
-  street: a.street || a.address1 || a.line1 || "",
-  apartment: a.apartment || a.address2 || a.line2 || "",
-  city: a.city || "",
-  state: toStateCode(a.state),
-  zip: a.zip || a.zipCode || a.postal_code || "",
-  country: a.country || "USA"
-});
+export const normalizeAddress = (a = {}) => {
+  const code = String(a.country_code || "").toUpperCase() || toCountryCode(a.country) || "US";
+  return {
+    ...EMPTY_ADDRESS,
+    ...a,
+    street: a.street || a.address1 || a.line1 || "",
+    apartment: a.apartment || a.address2 || a.line2 || "",
+    city: a.city || "",
+    state: code === "US" ? toStateCode(a.state) : (a.state || ""),
+    zip: a.zip || a.zipCode || a.postal_code || "",
+    country_code: code,
+    country: code === "US" ? "USA" : (countryName(code) || a.country || "")
+  };
+};
+
+// Everything a courier needs: street and city; state and ZIP in the US; a postal code where the country uses them
+export const addressComplete = (value) => {
+  const a = normalizeAddress(value);
+  if (!a.street.trim() || !a.city.trim()) return false;
+  if (a.country_code === "US") return Boolean(a.state.trim() && a.zip.trim());
+  return !postcodeRequired(a.country_code) || Boolean(a.zip.trim());
+};
 
 /**
  * Street (with address suggestions), apartment/suite, city, state, ZIP and country.
@@ -52,7 +68,8 @@ export const normalizeAddress = (a = {}) => ({
 export default function AddressFields({ value, onChange, idPrefix = "ship", inputClassName = "", labelClassName = "", stateOptional = false }) {
   const a = normalizeAddress(value);
   const set = (patch) => onChange({ ...a, ...patch });
-  const us = isUS(a.country);
+  const code = a.country_code;
+  const us = code === "US";
   const listId = useId();
 
   // Suggestions while typing the street
@@ -64,14 +81,14 @@ export default function AddressFields({ value, onChange, idPrefix = "ship", inpu
   const boxRef = useRef(null);
 
   useEffect(() => {
-    if (!typed.current || !us) return;
+    if (!typed.current) return;
     const q = a.street.trim();
     if (q.length < 4) { setSuggestions([]); setOpen(false); return; }
     let cancelled = false;
     const timer = setTimeout(async () => {
       setSearching(true);
       try {
-        const found = await addressApi.suggest([q, a.city, a.state].filter(Boolean).join(", "));
+        const found = await addressApi.suggest([q, a.city, a.state].filter(Boolean).join(", "), code);
         if (!cancelled) { setSuggestions(found); setOpen(found.length > 0); setActive(-1); }
       } catch {
         if (!cancelled) { setSuggestions([]); setOpen(false); }
@@ -82,7 +99,7 @@ export default function AddressFields({ value, onChange, idPrefix = "ship", inpu
     return () => { cancelled = true; clearTimeout(timer); };
     // Only the street text drives the search; city/state just narrow it
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [a.street, us]);
+  }, [a.street, code]);
 
   useEffect(() => {
     const close = (e) => { if (boxRef.current && !boxRef.current.contains(e.target)) setOpen(false); };
@@ -92,7 +109,8 @@ export default function AddressFields({ value, onChange, idPrefix = "ship", inpu
 
   const pick = (s) => {
     typed.current = false;
-    set({ street: s.line1, city: s.city, state: s.state, zip: s.zip || a.zip, country: "USA" });
+    const c = s.country_code || code;
+    set({ street: s.line1, city: s.city, state: s.state, zip: s.zip || a.zip, country_code: c, country: c === "US" ? "USA" : countryName(c) });
     setOpen(false);
     setSuggestions([]);
     // Next: the apartment number, if there is one
@@ -112,13 +130,14 @@ export default function AddressFields({ value, onChange, idPrefix = "ship", inpu
   const onZip = async (zip) => {
     set({ zip });
     setZipNote("");
-    const five = zip.trim().slice(0, 5);
-    if (!us || !/^\d{5}$/.test(five) || (a.city && a.state)) return;
+    if (a.city && (a.state || !us)) return;
+    const value = us ? zip.trim().slice(0, 5) : zip.trim();
+    if (us ? !/^\d{5}$/.test(value) : value.length < 3) return;
     try {
-      const place = await addressApi.zip(five);
-      onChange({ ...a, zip, city: a.city || place.city, state: a.state || place.state });
+      const place = await addressApi.zip(value, code);
+      onChange({ ...a, zip, city: a.city || place.city, state: a.state || place.state || "" });
     } catch (error) {
-      if (error.response?.status === 404) setZipNote("We couldn't find this ZIP code — please check it.");
+      if (us && error.response?.status === 404) setZipNote("We couldn't find this ZIP code — please check it.");
     }
   };
 
@@ -128,16 +147,24 @@ export default function AddressFields({ value, onChange, idPrefix = "ship", inpu
   return (
     <div className="space-y-4">
       <div className="space-y-2">
-        <Label htmlFor={`${idPrefix}-country`} className={label}>Country</Label>
-        <Input
+        <Label htmlFor={`${idPrefix}-country`} className={label}>Country *</Label>
+        <select
           id={`${idPrefix}-country`}
           name="country"
-          autoComplete="country-name"
-          value={a.country}
-          onChange={(e) => set({ country: e.target.value })}
-          placeholder="USA"
-          className={field}
-        />
+          autoComplete="country"
+          value={code}
+          onChange={(e) => {
+            const c = e.target.value;
+            // A US state code means nothing in another country (and the other way round)
+            const keepState = (c === "US") === us;
+            setSuggestions([]);
+            setZipNote("");
+            set({ country_code: c, country: c === "US" ? "USA" : countryName(c), state: keepState ? a.state : "" });
+          }}
+          className={`flex w-full rounded-md border border-input bg-white px-3 text-base shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring md:text-sm ${field}`}
+        >
+          {COUNTRIES().map(c => <option key={c.code} value={c.code}>{c.name}</option>)}
+        </select>
       </div>
 
       <div className="relative space-y-2" ref={boxRef}>
@@ -151,7 +178,7 @@ export default function AddressFields({ value, onChange, idPrefix = "ship", inpu
             onChange={(e) => { typed.current = true; set({ street: e.target.value }); }}
             onKeyDown={onStreetKey}
             onFocus={() => suggestions.length && setOpen(true)}
-            placeholder="House number and street, e.g. 1215 K Street"
+            placeholder={us ? "House number and street, e.g. 1215 K Street" : "House number and street"}
             className={`${field} pr-9`}
             role="combobox"
             aria-autocomplete="list"
@@ -178,7 +205,7 @@ export default function AddressFields({ value, onChange, idPrefix = "ship", inpu
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-pink-600" aria-hidden="true" />
                 <span>
                   <span className="block font-medium text-gray-900">{s.line1}</span>
-                  <span className="block text-gray-500">{s.city}, {s.state}{s.zip ? ` ${s.zip}` : ""}</span>
+                  <span className="block text-gray-500">{[s.city, [s.state, s.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ")}{s.country_code && s.country_code !== "US" ? ` · ${countryName(s.country_code)}` : ""}</span>
                 </span>
               </li>
             ))}
@@ -211,12 +238,12 @@ export default function AddressFields({ value, onChange, idPrefix = "ship", inpu
             autoComplete="address-level2"
             value={a.city}
             onChange={(e) => set({ city: e.target.value })}
-            placeholder="Sacramento"
+            placeholder={us ? "Sacramento" : ""}
             className={field}
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor={`${idPrefix}-state`} className={label}>State{us && !stateOptional ? " *" : ""}</Label>
+          <Label htmlFor={`${idPrefix}-state`} className={label}>{regionLabel(code)}{us && !stateOptional ? " *" : <span className="font-normal text-gray-500"> (if any)</span>}</Label>
           {us ? (
             <select
               id={`${idPrefix}-state`}
@@ -236,13 +263,13 @@ export default function AddressFields({ value, onChange, idPrefix = "ship", inpu
               autoComplete="address-level1"
               value={a.state}
               onChange={(e) => set({ state: e.target.value })}
-              placeholder="State / province / region"
+              placeholder=""
               className={field}
             />
           )}
         </div>
         <div className="space-y-2">
-          <Label htmlFor={`${idPrefix}-zip`} className={label}>{us ? "ZIP code *" : "Postal code *"}</Label>
+          <Label htmlFor={`${idPrefix}-zip`} className={label}>{us ? "ZIP code *" : postcodeRequired(code) ? (code === "GB" ? "Postcode *" : "Postal code *") : <>Postal code <span className="font-normal text-gray-500">(if any)</span></>}</Label>
           <Input
             id={`${idPrefix}-zip`}
             name="postal-code"

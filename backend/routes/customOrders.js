@@ -10,6 +10,9 @@ const { parseJson } = require('../utils/json');
 const email = require('../utils/email');
 const { notify, notifyAdmins } = require('../utils/notify');
 const { tailorSummary } = require('../utils/earnings');
+const { newOrderKey } = require('../utils/orderAccess');
+// Card payment is on when Stripe keys are set (read lazily: payments.js loads after this file)
+const onlinePayment = () => require('./payments').paymentsEnabled();
 
 // Made-to-measure workflow:
 //   pending -> confirmed -> assigned -> cutting -> stitching -> finishing -> quality_check
@@ -45,7 +48,8 @@ const DEFAULT_EMBROIDERY_COST = 15;
 
 const fabricKey = (name) => String(name || '').toLowerCase().trim().replace(/\s+/g, '_');
 
-const parseCustomOrder = (o) => ({
+// The order's private key is never sent back (except once, to the browser that placed it)
+const parseCustomOrder = ({ access_key, ...o }) => ({
   ...o,
   price: Number(o.price) || 0,
   customer_address: parseJson(o.customer_address, {}),
@@ -114,6 +118,9 @@ const loadOrder = async (id) => {
   const [rows] = await pool.query('SELECT * FROM custom_orders WHERE id = ?', [id]);
   return rows[0] ? parseCustomOrder(rows[0]) : null;
 };
+
+// A card payment was started for this order but has not gone through
+const awaitingCardPayment = (o) => String(o.payment_reference || '').startsWith('cs_') && o.payment_status !== 'paid';
 
 const appendHistory = (order, entry) => JSON.stringify([...(order.history || []), entry]);
 
@@ -188,6 +195,7 @@ router.post('/', async (req, res) => {
     if (!wantsEmbroidery) delete cleanCustomizations.embroidery_details;
 
     const id = uuidv4();
+    const accessKey = newOrderKey();
     const orderNumber = `MTM-${Date.now().toString(36).toUpperCase()}${Math.random().toString(36).slice(2, 4).toUpperCase()}`;
     const history = [historyEntry('pending', { user: user ? { ...user, role: 'customer' } : null },
       isDesign ? `Order placed for ${product.tailor_name}'s design` : 'Order placed')];
@@ -195,38 +203,48 @@ router.post('/', async (req, res) => {
     await pool.query(
       `INSERT INTO custom_orders (id, order_number, user_id, customer_name, customer_email, customer_phone, customer_address,
          custom_product_id, garment_name, clothing_style, fabric_type, color, measurements, customizations, price,
-         status, history, created_by, assigned_tailor_id, assigned_tailor_name, tailor_fee)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)`,
+         status, history, created_by, assigned_tailor_id, assigned_tailor_name, tailor_fee, access_key)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?)`,
       [
         id, orderNumber, user?.id || null, customer_name, customer_email, customer_phone,
         JSON.stringify(customer_address), product.id, product.name, product.style,
         fabric ? fabric.fabric : fabric_type, chosenColor ? String(chosenColor.name || chosenColor) : color,
         JSON.stringify(measurements), JSON.stringify(cleanCustomizations), price,
         JSON.stringify(history), user?.email || customer_email,
-        isDesign ? product.tailor_id : null, isDesign ? product.tailor_name : null, tailorFee
+        isDesign ? product.tailor_id : null, isDesign ? product.tailor_name : null, tailorFee, accessKey
       ]
     );
 
     const created = await loadOrder(id);
-    email.customOrderUpdate(created);
-    notifyAdmins({
-      title: `New made-to-measure order ${orderNumber}`,
-      body: `${customer_name} · ${product.name}${isDesign ? ` (${product.tailor_name}'s design)` : ''} · $${Number(price).toFixed(2)}`,
-      url: '/Admin?tab=custom_orders'
-    });
-    if (isDesign) {
-      notify(product.tailor_id, {
-        key: 'design_order', vars: { order: orderNumber, garment: product.name, color: created.color, fabric: created.fabric_type },
-        title: 'New order for your design',
-        body: `${orderNumber} · ${product.name} in ${created.color}, ${created.fabric_type}. Kamistor will confirm it before you start — don't cut yet.`,
-        url: '/Atelier'
-      });
-    }
-    res.json(created);
+    // With card payment on, Kamistor and the tailor hear about the order once it is paid (payments.js)
+    const payOnline = onlinePayment() && Number(price) > 0;
+    if (!payOnline) await announceCustomOrder(id);
+    res.json({ ...created, access_key: accessKey, pay_online: payOnline });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
 });
+
+// Tell the customer, Kamistor and (for a tailor's design) the tailor about a new order
+async function announceCustomOrder(id, { paid = false } = {}) {
+  const order = await loadOrder(id);
+  if (!order) return;
+  email.customOrderUpdate(order);
+  const isDesign = Boolean(order.assigned_tailor_id) && order.status === 'pending';
+  notifyAdmins({
+    title: `${paid ? 'Paid: ' : 'New '}made-to-measure order ${order.order_number}`,
+    body: `${order.customer_name} · ${order.garment_name}${isDesign && order.assigned_tailor_name ? ` (${order.assigned_tailor_name}'s design)` : ''} · $${Number(order.price).toFixed(2)}${paid ? ' paid by card' : ''}`,
+    url: '/Admin?tab=custom_orders'
+  });
+  if (isDesign) {
+    notify(order.assigned_tailor_id, {
+      key: 'design_order', vars: { order: order.order_number, garment: order.garment_name, color: order.color, fabric: order.fabric_type },
+      title: 'New order for your design',
+      body: `${order.order_number} · ${order.garment_name} in ${order.color}, ${order.fabric_type}. Kamistor will confirm it before you start — don't cut yet.`,
+      url: '/Atelier'
+    });
+  }
+}
 
 router.get('/my-orders', auth, async (req, res) => {
   try {
@@ -281,6 +299,8 @@ router.get('/assigned', requireRole('tailor', 'admin'), async (req, res) => {
   try {
     const [rows] = await pool.query(
       `SELECT * FROM custom_orders WHERE assigned_tailor_id = ?
+         -- a card payment that was started but not finished is not an order yet
+         AND NOT (COALESCE(payment_reference, '') LIKE 'cs\\_%' AND COALESCE(payment_status, 'pending') <> 'paid')
        ORDER BY array_position(ARRAY['ready_to_ship', 'assigned', 'cutting', 'stitching', 'finishing', 'quality_check']::text[], status::text) IS NULL,
                 due_date IS NULL, due_date ASC, created_date ASC`,
       [req.user.id]
@@ -322,6 +342,8 @@ router.put('/:id/status', requireRole('tailor', 'admin'), async (req, res) => {
       }
     } else if (['assigned', 'cutting', 'stitching', 'finishing'].includes(status) && !order.assigned_tailor_id) {
       return res.status(400).json({ error: 'Assign a tailor before moving the order into production' });
+    } else if (['confirmed', 'assigned', 'cutting', 'stitching', 'finishing'].includes(status) && awaitingCardPayment(order)) {
+      return res.status(409).json({ error: 'The customer has not finished paying by card yet. If they paid another way, set Payment to "paid" first.' });
     }
 
     const extra = [];
@@ -452,6 +474,9 @@ router.put('/:id/assign', admin, async (req, res) => {
     if (['shipped', 'delivered', 'cancelled'].includes(order.status)) {
       return res.status(400).json({ error: `Order is already ${order.status}` });
     }
+    if (awaitingCardPayment(order)) {
+      return res.status(409).json({ error: 'The customer has not finished paying by card yet. If they paid another way, set Payment to "paid" first.' });
+    }
     const [tailors] = await pool.query(
       "SELECT id, full_name FROM users WHERE id = ? AND role IN ('tailor', 'admin') AND is_active = TRUE",
       [tailor_id]
@@ -519,6 +544,10 @@ router.put('/:id', admin, async (req, res) => {
       return res.status(400).json({ error: 'Nothing to update' });
     }
     await pool.query(`UPDATE custom_orders SET ${updates.join(', ')}, updated_date = NOW() WHERE id = ?`, [...values, order.id]);
+    // Marked paid by hand after an unfinished card payment: the design's tailor hasn't heard about it yet
+    if (req.body.payment_status === 'paid' && awaitingCardPayment(order) && order.status === 'pending') {
+      await announceCustomOrder(order.id, { paid: true });
+    }
     res.json(await loadOrder(order.id));
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -556,3 +585,4 @@ router.delete('/:id', admin, async (req, res) => {
 });
 
 module.exports = router;
+module.exports.announceCustomOrder = announceCustomOrder;

@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { auth, customOrders, upload } from "@/api/apiClient";
 import { User, CustomOrder } from "@/api/entities";
 import { Textarea } from "@/components/ui/textarea";
-import { Loader2, LogOut, Printer, ArrowLeft, RefreshCw, Camera, X, Truck, MapPin, Phone } from "lucide-react";
+import { Loader2, LogOut, Printer, ArrowLeft, RefreshCw, Camera, X, Truck, MapPin, Phone, Scissors, Shirt, Wallet, FileText, ChevronRight, Languages } from "lucide-react";
 import { toast } from "sonner";
 import Seo from "../components/Seo";
 import { createPageUrl } from "@/utils";
@@ -14,7 +14,7 @@ import NotificationBell from "../components/partner/NotificationBell";
 import DocumentsPanel from "../components/partner/DocumentsPanel";
 import TailorDesigns from "../components/partner/TailorDesigns";
 import MonthlyStatement, { money } from "../components/partner/MonthlyStatement";
-import { PartnerI18n, usePartnerT, LanguagePicker } from "@/lib/i18n/partner";
+import { PartnerI18n, usePartnerT, LanguagePicker, LANGS, CHOSEN } from "@/lib/i18n/partner";
 
 const QUEUES = [
   // Orders for the tailor's own designs arrive here first; Kamistor confirms payment before work starts
@@ -26,6 +26,7 @@ const QUEUES = [
 ];
 
 const TABS = ['orders', 'designs', 'earnings', 'documents'];
+const TAB_ICONS = { orders: Scissors, designs: Shirt, earnings: Wallet, documents: FileText };
 // Measured on the finished garment for the Fit Promise quality check
 const QC_FIELDS = ['qad_height', 'baghal_chest', 'asteen_sleeve'];
 const CARRIERS = ['USPS', 'UPS', 'FedEx', 'DHL', 'Hand delivered'];
@@ -38,6 +39,7 @@ const PRODUCTION_STAGES = STAGES.filter(s => ['assigned', 'cutting', 'stitching'
 export default function Atelier() {
   const [user, setUser] = useState(null);
   const [checking, setChecking] = useState(true);
+  const [langChosen, setLangChosen] = useState(() => typeof localStorage !== 'undefined' && !!localStorage.getItem(CHOSEN));
 
   const checkUser = useCallback(async () => {
     if (!localStorage.getItem('token')) {
@@ -69,6 +71,8 @@ export default function Atelier() {
       <Seo title="Atelier | Kamistor" description="Kamistor tailor workroom." path="/Atelier" noindex />
       {checking ? (
         <div className="flex min-h-screen items-center justify-center"><Loader2 className="h-6 w-6 animate-spin" aria-label="Loading" /></div>
+      ) : !langChosen ? (
+        <LanguageChooser onDone={() => setLangChosen(true)} />
       ) : user ? (
         <Workroom user={user} onSignOut={signOut} />
       ) : (
@@ -76,6 +80,43 @@ export default function Atelier() {
       )}
     </div>
     </PartnerI18n>
+  );
+}
+
+// First time the app opens on a phone: one big choice, written in each language's own script
+function LanguageChooser({ onDone }) {
+  const { lang, setLang } = usePartnerT();
+  const pick = (code) => {
+    setLang(code);
+    onDone();
+  };
+  return (
+    <main className="flex min-h-screen flex-col justify-center px-5 py-10" style={{ paddingTop: 'calc(2.5rem + env(safe-area-inset-top))' }}>
+      <div className="mx-auto w-full max-w-sm">
+        <Languages className="h-8 w-8 text-rose-700" aria-hidden="true" />
+        <h1 className="mt-4 font-display text-4xl leading-tight">Atelier</h1>
+        <p className="mt-3 text-lg leading-relaxed" dir="rtl" lang="fa-AF">زبان خود را انتخاب کنید</p>
+        <p className="text-lg leading-relaxed" dir="rtl" lang="ps-AF">خپله ژبه وټاکئ</p>
+        <p className="text-base text-ink-soft">Choose your language</p>
+        <div className="mt-8 grid gap-3">
+          {['fa', 'ps', 'en', 'ur'].map(code => {
+            const l = LANGS.find(x => x.code === code);
+            return (
+              <button
+                key={code}
+                type="button"
+                onClick={() => pick(code)}
+                dir={l.dir}
+                className={`flex h-16 items-center justify-between border px-5 text-2xl transition-colors active:bg-ink active:text-cream ${lang === code ? 'border-ink bg-white' : 'border-ink/20 bg-white/70'}`}
+              >
+                <span className={l.dir === 'rtl' ? 'partner-rtl' : 'font-display'}>{l.name}</span>
+                <ChevronRight className="h-5 w-5 text-ink-muted rtl:-scale-x-100" aria-hidden="true" />
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </main>
   );
 }
 
@@ -150,7 +191,7 @@ function StaffLogin({ onSignedIn }) {
 }
 
 function Workroom({ user, onSignOut }) {
-  const { t } = usePartnerT();
+  const { t, lang, setLang } = usePartnerT();
   const location = useLocation();
   const navigate = useNavigate();
   const app = usePortalApp("/atelier.webmanifest");
@@ -207,13 +248,23 @@ function Workroom({ user, onSignOut }) {
   return (
     <>
       <header className="sticky top-0 z-30 border-b border-ink/10 bg-cream/95 backdrop-blur print:hidden" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4">
-          <div className="flex items-baseline gap-3">
-            <span className="font-display text-2xl">Atelier</span>
-            <span className="hidden text-sm text-ink-muted sm:inline">{user.full_name}</span>
+        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-3 sm:h-16 sm:px-4">
+          <div className="min-w-0">
+            <span className="block font-display text-2xl leading-none">Atelier</span>
+            <span className="block truncate text-xs text-ink-muted sm:hidden">{user.full_name}</span>
           </div>
           <div className="flex items-center">
-            <LanguagePicker className="me-1" />
+            <span className="hidden text-sm text-ink-muted sm:me-3 sm:inline">{user.full_name}</span>
+            <LanguagePicker className="me-1 hidden sm:inline-flex" />
+            <button
+              type="button"
+              onClick={() => { const order = ['fa', 'ps', 'en', 'ur']; setLang(order[(order.indexOf(lang) + 1) % order.length]); }}
+              className="flex h-11 items-center gap-1 px-2 text-sm font-semibold text-ink-soft sm:hidden"
+              aria-label={t('head.language')}
+            >
+              <Languages className="h-5 w-5" aria-hidden="true" />
+              <span className="partner-rtl">{LANGS.find(l => l.code === lang)?.name}</span>
+            </button>
             <button type="button" onClick={load} className="p-3 text-ink-soft hover:text-ink" aria-label={t('head.refresh')}>
               <RefreshCw className="h-5 w-5" />
             </button>
@@ -224,7 +275,7 @@ function Workroom({ user, onSignOut }) {
           </div>
         </div>
         {!open && (
-          <nav className="mx-auto flex max-w-5xl gap-6 px-4" aria-label="Atelier sections">
+          <nav className="mx-auto hidden max-w-5xl gap-6 px-4 sm:flex" aria-label="Atelier sections">
             {TABS.map((key) => (
               <button
                 key={key}
@@ -240,7 +291,7 @@ function Workroom({ user, onSignOut }) {
         )}
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 pb-28">
+      <main className="mx-auto max-w-5xl px-3 pb-32 sm:px-4 sm:pb-28">
         {open ? (
           <OrderSheet order={open} onBack={() => setOpenId(null)} onUpdated={replaceOrder} />
         ) : tab === 'designs' ? (
@@ -252,7 +303,11 @@ function Workroom({ user, onSignOut }) {
         ) : (
           <>
             <PortalAppCard app={app} appName="Atelier" />
-            <div role="tablist" aria-label="Order queues" className="mt-6 grid grid-cols-5 border border-ink/15">
+            <div
+              role="tablist"
+              aria-label="Order queues"
+              className="-mx-3 mt-4 flex snap-x gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none] sm:mx-0 sm:mt-6 sm:grid sm:grid-cols-5 sm:gap-0 sm:overflow-visible sm:border sm:border-ink/15 sm:px-0 sm:pb-0"
+            >
               {QUEUES.map(q => (
                 <button
                   key={q.key}
@@ -260,10 +315,10 @@ function Workroom({ user, onSignOut }) {
                   type="button"
                   aria-selected={queue === q.key}
                   onClick={() => setQueue(q.key)}
-                  className={`px-1 py-4 text-center transition-colors ${queue === q.key ? 'bg-ink text-cream' : 'bg-white text-ink hover:bg-cream-deep'}`}
+                  className={`flex shrink-0 snap-start items-center gap-2 rounded-full border px-4 py-2.5 transition-colors sm:block sm:rounded-none sm:border-0 sm:px-1 sm:py-4 sm:text-center ${queue === q.key ? 'border-ink bg-ink text-cream' : 'border-ink/15 bg-white text-ink hover:bg-cream-deep'}`}
                 >
-                  <span className="block font-display text-3xl tabular-nums leading-none">{counts[q.key]}</span>
-                  <span className="mt-1 block text-[11px] font-semibold uppercase tracking-[0.12em] rtl:tracking-normal">{t(`q.${q.key}`)}</span>
+                  <span className="font-sans text-lg font-semibold leading-none [font-variant-numeric:lining-nums_tabular-nums] sm:block sm:text-3xl">{counts[q.key]}</span>
+                  <span className="whitespace-nowrap text-sm font-semibold sm:mt-1 sm:block sm:text-[11px] sm:uppercase sm:tracking-[0.12em] sm:rtl:tracking-normal">{t(`q.${q.key}`)}</span>
                 </button>
               ))}
             </div>
@@ -275,13 +330,45 @@ function Workroom({ user, onSignOut }) {
                 {queue === 'new' ? t('empty.new') : queue === 'todo' ? t('empty.todo') : t('empty.other')}
               </p>
             ) : (
-              <ul className="mt-6 divide-y divide-ink/10 border-y border-ink/10">
+              <ul className="mt-4 grid gap-3 sm:mt-6 sm:gap-0 sm:divide-y sm:divide-ink/10 sm:border-y sm:border-ink/10">
                 {visible.map(order => <OrderRow key={order.id} order={order} onOpen={() => setOpenId(order.id)} />)}
               </ul>
             )}
           </>
         )}
       </main>
+
+      {!open && (
+        <nav
+          className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-ink/10 bg-cream/95 backdrop-blur sm:hidden print:hidden"
+          style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+          aria-label="Atelier sections"
+        >
+          {TABS.map((key) => {
+            const Icon = TAB_ICONS[key];
+            const active = tab === key;
+            const badge = key === 'orders' ? (counts.new || 0) + (counts.todo || 0) : 0;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setTab(key)}
+                aria-current={active ? 'page' : undefined}
+                className={`relative flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold ${active ? 'text-ink' : 'text-ink-muted'}`}
+              >
+                <span className={`absolute inset-x-6 top-0 h-0.5 ${active ? 'bg-ink' : 'bg-transparent'}`} aria-hidden="true" />
+                <span className="relative">
+                  <Icon className="h-6 w-6" strokeWidth={active ? 2.2 : 1.7} aria-hidden="true" />
+                  {badge > 0 && (
+                    <span className="absolute -end-2.5 -top-1.5 min-w-[1.1rem] rounded-full bg-rose-700 px-1 text-center text-[10px] leading-[1.1rem] text-white tabular-nums">{badge}</span>
+                  )}
+                </span>
+                <span className="max-w-full truncate px-1">{t(`tab.${key}`)}</span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
     </>
   );
 }
@@ -332,8 +419,10 @@ function TailorPay() {
   );
 }
 
-function DueLabel({ date: due }) {
+function DueLabel({ date: due, status }) {
   const { t, date } = usePartnerT();
+  // Sent, delivered or cancelled orders have no deadline any more
+  if (['shipped', 'delivered', 'cancelled'].includes(status)) return null;
   const days = daysUntil(due);
   if (days === null) return <span className="text-ink-muted">{t('due.none')}</span>;
   const label = date(due);
@@ -342,30 +431,41 @@ function DueLabel({ date: due }) {
   return <span className="text-ink-soft">{t('due.on', { date: label })}</span>;
 }
 
+// "Chides clothes" stays as the tailor named it; Kamistor's own garments use the style name in the tailor's language
+const garmentTitle = (order, word) => order.garment_name || word(order.clothing_style);
+const orderDetails = (order, word) => [
+  order.garment_name && order.clothing_style && order.clothing_style !== 'other' ? word(order.clothing_style) : null,
+  word(order.fabric_type),
+  word(order.color),
+].filter(Boolean).join(' · ');
+
 function OrderRow({ order, onOpen }) {
-  const { t } = usePartnerT();
+  const { t, word } = usePartnerT();
   return (
     <li>
-      <button type="button" onClick={onOpen} className="flex w-full items-center gap-4 py-5 text-start hover:bg-white/60">
+      <button type="button" onClick={onOpen} aria-label={`${t('row.open')} ${order.order_number}`} className="flex w-full items-center gap-3 border border-ink/10 bg-white p-4 text-start shadow-[0_1px_0_rgba(0,0,0,0.04)] active:bg-cream-deep sm:gap-4 sm:border-0 sm:bg-transparent sm:px-0 sm:py-5 sm:shadow-none sm:hover:bg-white/60">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-x-3">
-            <span className="font-display text-2xl leading-tight">{order.garment_name || humanize(order.clothing_style)}</span>
-            <span className="text-xs tabular-nums text-ink-muted">{order.order_number}</span>
+            <span className="font-display text-2xl leading-tight">{garmentTitle(order, word)}</span>
+            <span className="text-xs tabular-nums text-ink-muted" dir="ltr">{order.order_number}</span>
           </div>
-          <p className="mt-1 text-sm text-ink-soft capitalize">
-            {humanize(order.fabric_type)} · {order.color} · {t('row.for', { name: order.ship_to?.name || order.customer_first_name })}
+          <p className="mt-1 text-sm text-ink-soft">
+            {orderDetails(order, word)} · {t('row.for', { name: order.ship_to?.name || order.customer_first_name })}
           </p>
           <p className="mt-1 text-sm">
             {order.awaiting_confirmation
               ? <span className="font-semibold text-amber-700">{t('row.waitConfirm')}</span>
               : order.status === 'ready_to_ship'
               ? <span className="font-semibold text-emerald-700">{t('row.approvedShip', { city: order.ship_to?.city || '' })}</span>
-              : <DueLabel date={order.due_date} />}
+              : <DueLabel date={order.due_date} status={order.status} />}
             {order.tailor_fee > 0 && <span className="text-ink-muted"> · {money(order.tailor_fee)}</span>}
           </p>
         </div>
-        <span className="shrink-0 border border-ink/20 px-3 py-1 text-xs font-semibold uppercase tracking-[0.12em] rtl:tracking-normal">
-          {stageName(t, order.status)}
+        <span className="flex shrink-0 flex-col items-end gap-2">
+          <span className="border border-ink/20 px-2.5 py-1 text-xs font-semibold uppercase tracking-[0.12em] rtl:tracking-normal">
+            {stageName(t, order.status)}
+          </span>
+          <ChevronRight className="h-5 w-5 text-ink-muted sm:hidden rtl:-scale-x-100" aria-hidden="true" />
         </span>
       </button>
     </li>
@@ -437,7 +537,7 @@ function PhotoPicker({ photos, setPhotos }) {
 }
 
 function OrderSheet({ order, onBack, onUpdated }) {
-  const { t } = usePartnerT();
+  const { t, word } = usePartnerT();
   const [notes, setNotes] = useState(order.production_notes || "");
   const [busy, setBusy] = useState(false);
   const [photos, setPhotos] = useState([]);
@@ -491,10 +591,10 @@ function OrderSheet({ order, onBack, onUpdated }) {
       </div>
 
       <header className="mt-4 border-b border-ink pb-5">
-        <p className="text-xs tabular-nums text-ink-muted">{order.order_number}</p>
-        <h1 className="mt-1 font-display text-4xl leading-tight sm:text-5xl">{order.garment_name || humanize(order.clothing_style)}</h1>
-        <p className="mt-2 text-ink-soft capitalize">{humanize(order.fabric_type)} · {order.color}</p>
-        <p className="mt-1 text-sm"><DueLabel date={order.due_date} />{order.tailor_fee > 0 && <span className="text-ink-soft"> · {t('sheet.yourPay', { amount: money(order.tailor_fee) })}</span>}</p>
+        <p className="text-xs tabular-nums text-ink-muted" dir="ltr">{order.order_number}</p>
+        <h1 className="mt-1 font-display text-4xl leading-tight sm:text-5xl">{garmentTitle(order, word)}</h1>
+        <p className="mt-2 text-lg text-ink-soft">{orderDetails(order, word)}</p>
+        <p className="mt-1 text-sm"><DueLabel date={order.due_date} status={order.status} />{order.tailor_fee > 0 && <span className="text-ink-soft"> · {t('sheet.yourPay', { amount: money(order.tailor_fee) })}</span>}</p>
       </header>
 
       {order.awaiting_confirmation && (
@@ -525,7 +625,7 @@ function OrderSheet({ order, onBack, onUpdated }) {
           {MEASUREMENT_FIELDS.map(f => (
             <div key={f.key} className="border-b border-r border-ink/15 bg-white px-4 py-4">
               <dt className="text-xs text-ink-muted">{t(`m.${f.key}`)}</dt>
-              <dd className="mt-1 font-display text-4xl tabular-nums leading-none" dir="ltr">
+              <dd className="mt-1 font-sans text-3xl font-semibold leading-none [font-variant-numeric:lining-nums_tabular-nums]" dir="ltr">
                 {order.measurements?.[f.key] ?? <span className="text-xl text-ink-muted">—</span>}
               </dd>
             </div>
@@ -541,7 +641,7 @@ function OrderSheet({ order, onBack, onUpdated }) {
               {details.map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-4 py-3">
                   <dt className="text-ink-soft">{k}</dt>
-                  <dd className="text-end font-medium capitalize">{humanize(v)}</dd>
+                  <dd className="text-end font-medium">{word(v)}</dd>
                 </div>
               ))}
             </dl>

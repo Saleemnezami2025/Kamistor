@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
-import AddressFields from "@/components/AddressFields";
-import { Link } from "react-router-dom";
+import AddressFields, { addressComplete } from "@/components/AddressFields";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { payments, customOrders as customOrdersApi } from "@/api/apiClient";
 import { ConsultationButton } from "../components/Consultation";
 import { createPageUrl } from "@/utils";
 import { CustomOrder } from "@/api/entities";
@@ -39,6 +40,9 @@ const EMPTY_ORDER = {
   customer_address: { street: "", apartment: "", city: "", state: "", zip: "", country: "United States" }
 };
 
+// The order waiting for card payment (so the form can come back if the shopper cancels on Stripe)
+const PAY_KEY = 'kamistorMtmPayment';
+
 export default function CustomClothing() {
   const [currentStep, setCurrentStep] = useState(1);
   const [products, setProducts] = useState([]);
@@ -47,11 +51,37 @@ export default function CustomClothing() {
   const [placedOrder, setPlacedOrder] = useState(null);
   const [orderData, setOrderData] = useState(EMPTY_ORDER);
   const [previousMeasurements, setPreviousMeasurements] = useState(null);
+  const [payOnline, setPayOnline] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
     loadUser();
     loadProducts();
+    payments.config().then(c => setPayOnline(Boolean(c.enabled))).catch(() => setPayOnline(false));
   }, []);
+
+  // Back from Stripe: paid → thank-you page; not paid → the unpaid order is cancelled and the form comes back
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const paidNumber = params.get('paid');
+    const unpaidId = params.get('unpaid');
+    if (!paidNumber && !unpaidId) return;
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(PAY_KEY) || 'null'); } catch { saved = null; }
+    if (paidNumber) {
+      sessionStorage.removeItem(PAY_KEY);
+      customOrdersApi.track(paidNumber)
+        .then(o => setPlacedOrder({ ...o, customer_name: saved?.form?.customer_name || '', maker_name: saved?.maker_name || null, paid: true }))
+        .catch(() => setPlacedOrder({ order_number: paidNumber, garment_name: 'garment', customer_name: saved?.form?.customer_name || '', paid: true }));
+    } else {
+      if (saved?.id === unpaidId) payments.customCancel(unpaidId, saved.key).catch(() => {});
+      if (saved?.form) { setOrderData(saved.form); setCurrentStep(STEPS.length); }
+      sessionStorage.removeItem(PAY_KEY);
+      toast.info("Payment cancelled — nothing was charged. Your order details are still here.");
+    }
+    navigate('/CustomClothing', { replace: true });
+  }, [location.search, navigate]);
 
   const loadUser = async () => {
     if (!localStorage.getItem('token')) return;
@@ -116,8 +146,7 @@ export default function CustomClothing() {
       case 3: return Boolean(m?.qad_height && m?.baghal_chest && m?.shanah_shoulder && m?.asteen_sleeve);
       case 4: return true;
       case 5: return Boolean(orderData.customer_name && /\S+@\S+\.\S+/.test(orderData.customer_email) &&
-        orderData.customer_phone && a.street && a.city && a.zip &&
-        (a.state || !/^(us|usa|united states)/i.test(String(a.country || 'us').trim())));
+        orderData.customer_phone && addressComplete(a));
       default: return false;
     }
   };
@@ -146,6 +175,13 @@ export default function CustomClothing() {
         ...orderData,
         clothing_style: selectedProduct.style
       });
+      if (order.pay_online) {
+        // Card payment on Stripe's secure page; the form is kept in case the shopper comes back without paying
+        sessionStorage.setItem(PAY_KEY, JSON.stringify({ id: order.id, key: order.access_key, form: orderData, maker_name: selectedProduct.is_tailor_design ? selectedProduct.maker_name : null }));
+        const { url } = await payments.customCheckout(order.id, order.access_key);
+        window.location.href = url;
+        return;
+      }
       setPlacedOrder({ ...order, maker_name: selectedProduct.is_tailor_design ? selectedProduct.maker_name : null });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (error) {
@@ -169,11 +205,13 @@ export default function CustomClothing() {
       <div className="bg-cream min-h-[70vh]">
         {seo}
         <div className="container-x py-16 md:py-24 max-w-3xl">
-          <p className="eyebrow">Order received</p>
-          <h1 className="mt-3 font-display text-5xl md:text-6xl leading-[1.05] text-ink">Thank you, {placedOrder.customer_name.split(' ')[0]}.</h1>
+          <p className="eyebrow">{placedOrder.paid ? "Payment received" : "Order received"}</p>
+          <h1 className="mt-3 font-display text-5xl md:text-6xl leading-[1.05] text-ink">Thank you{placedOrder.customer_name ? `, ${placedOrder.customer_name.split(' ')[0]}` : ''}.</h1>
           <p className="mt-6 text-lg text-ink-soft leading-relaxed">
             Your {placedOrder.garment_name} is order <strong className="text-ink">{placedOrder.order_number}</strong>.
-            We'll check your measurements, confirm the price and payment with you, then hand it to {placedOrder.maker_name ? `${placedOrder.maker_name}, who designed it` : 'a tailor'}.
+            {placedOrder.paid
+              ? <> Your card payment went through and a receipt is on its way by email. We'll check your measurements, then hand it to {placedOrder.maker_name ? `${placedOrder.maker_name}, who designed it` : 'a tailor'}.</>
+              : <> We'll check your measurements, confirm the price and payment with you, then hand it to {placedOrder.maker_name ? `${placedOrder.maker_name}, who designed it` : 'a tailor'}.</>}
             You can follow every stage — cutting, stitching, finishing, quality check and shipping — with your order number.
           </p>
           <ol className="mt-10 grid grid-cols-2 sm:grid-cols-5 gap-px bg-ink/10 border border-ink/10">
@@ -313,6 +351,14 @@ export default function CustomClothing() {
             </p>
           )}
 
+          {currentStep === STEPS.length && (
+            <p className="mt-3 text-sm text-ink-soft">
+              {payOnline
+                ? "Next you'll pay by card on Stripe's secure page — Kamistor never sees your card number. Your tailor starts once the payment is through."
+                : "Online card payment isn't switched on yet. Place your order and we'll contact you to arrange payment before anything is cut."}
+            </p>
+          )}
+
           <div className="mt-10 flex items-center justify-between border-t border-ink/10 pt-6">
             <button
               type="button"
@@ -328,7 +374,9 @@ export default function CustomClothing() {
               </button>
             ) : (
               <button type="button" onClick={handleSubmit} disabled={submitting} className="btn-ink disabled:opacity-60">
-                {submitting ? <><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Placing order…</> : "Place order"}
+                {submitting
+                  ? <><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> {payOnline ? "Opening secure payment…" : "Placing order…"}</>
+                  : payOnline ? `Pay${pricing ? ` $${pricing.total.toFixed(2)}` : ''} by card` : "Place order"}
               </button>
             )}
           </div>

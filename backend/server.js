@@ -38,6 +38,7 @@ app.use('/api/upload', rateLimit({ windowMs: 60 * 60 * 1000, max: 150 }));
 app.post('/api/chat/start', rateLimit({ windowMs: 60 * 60 * 1000, max: 20 }));
 // Address suggestions at checkout (each keystroke pause is one lookup)
 app.use('/api/address', rateLimit({ windowMs: 60 * 1000, max: 60 }));
+app.use('/api/shipping/quote', rateLimit({ windowMs: 60 * 1000, max: 60 }));
 app.post(/^\/api\/chat\/[^/]+\/(messages|human)$/, rateLimit({ windowMs: 60 * 1000, max: 30 }));
 // Order tracking is public, so limit how fast numbers can be tried
 app.use(['/api/orders/track', '/api/custom-orders/track'], rateLimit({ windowMs: 15 * 60 * 1000, max: 40 }));
@@ -82,6 +83,7 @@ app.use('/api/admin', require('./routes/adminOverview'));
 app.use('/api/home-tiles', require('./routes/homeTiles'));
 app.use('/api/chat', require('./routes/chat'));
 app.use('/api/address', require('./routes/address'));
+app.use('/api/shipping', require('./routes/shipping'));
 app.use('/api/visitors', require('./routes/visitors'));
 
 // Sitemap, product feed and (when the site is built) crawler-readable pages for every address
@@ -90,6 +92,10 @@ require('./seo/llms').mountLlms(app);
 // IndexNow key file (instant indexing on Bing and other engines when products change)
 require('./utils/indexnow').mountIndexNow(app);
 const servingSite = require('./seo').mountSeo(app);
+// Add any new tables/columns from database/schema.sql that this database doesn't have yet (additive only)
+require('./utils/ensureSchema').ensureSchema()
+  .then(r => r.failed && console.warn(`[schema] ${r.failed} of ${r.ran} schema updates could not be applied`))
+  .catch(error => console.error('Schema check failed:', error.message));
 require('./utils/slug').backfillProductSlugs().catch(error => console.error('Slug backfill failed:', error.message));
 // Automatic emails: back in stock, cart reminders, review requests, delay notices
 require('./utils/jobs').startJobs();

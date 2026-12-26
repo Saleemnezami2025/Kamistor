@@ -7,6 +7,7 @@ const admin = require('../middleware/admin');
 const { parseJson } = require('../utils/json');
 const { cancelOrderAndRestock, findVariant } = require('../utils/stock');
 const { taxRateFor } = require('../utils/tax');
+const shipping = require('../utils/shipping');
 const email = require('../utils/email');
 const { notifyAdmins } = require('../utils/notify');
 const { onOrderPaid, shipmentsForOrder } = require('../utils/marketplace');
@@ -103,7 +104,7 @@ router.get('/track/:code', async (req, res) => {
 // Sales tax rate for a delivery address, so checkout shows the same tax the order will charge
 router.get('/tax-rate', async (req, res) => {
   try {
-    res.json(await taxRateFor({ state: req.query.state, city: req.query.city }));
+    res.json(await taxRateFor({ state: req.query.state, city: req.query.city, country: req.query.country }));
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -145,7 +146,7 @@ router.post('/', async (req, res) => {
       return res.status(400).json({ error: 'Order items are missing product ids' });
     }
     const [products] = await pool.query(
-      `SELECT p.id, p.name, p.slug, p.price, p.images, p.sizes, p.vendor_id, p.approval_status,
+      `SELECT p.id, p.name, p.slug, p.price, p.images, p.sizes, p.weight, p.vendor_id, p.approval_status,
               v.commission_rate, v.is_active AS vendor_active, v.store_name
        FROM products p LEFT JOIN vendors v ON v.id = p.vendor_id WHERE p.id IN (?)`,
       [productIds]
@@ -180,10 +181,6 @@ router.post('/', async (req, res) => {
       });
     }
 
-    const [settingsRows] = await pool.query('SELECT * FROM store_settings LIMIT 1');
-    const settings = { ...DEFAULT_PRICING, ...(settingsRows[0] || {}) };
-    const freeShippingThreshold = Number(settings.free_shipping_threshold);
-    const flatShipping = Number(settings.shipping_cost);
     // Free local pickup in Sacramento (only when every item is Kamistor's own — sellers ship their items)
     const pickup = req.body.delivery_method === 'pickup' && pricedItems.every(i => !i.vendor_id);
     const deliveryAddress = pickup
@@ -207,7 +204,17 @@ router.post('/', async (req, res) => {
       }
     }
 
-    const shippingCost = pickup || subtotal >= freeShippingThreshold ? 0 : flatShipping;
+    // Shipping by destination country and parcel weight (utils/shipping.js, Admin → Settings → Shipping zones)
+    let shippingCost = 0;
+    if (!pickup) {
+      const q = await shipping.quote({
+        address: deliveryAddress,
+        items: pricedItems.map(i => ({ weight: productMap.get(i.product_id)?.weight, quantity: i.quantity })),
+        subtotal
+      });
+      if (!q.available) return res.status(400).json({ error: "Sorry, we don't ship to this country yet." });
+      shippingCost = q.cost;
+    }
     const taxAmount = round2((subtotal - discountAmount) * taxRate / 100);
     const totalAmount = round2(subtotal - discountAmount + shippingCost + taxAmount);
 

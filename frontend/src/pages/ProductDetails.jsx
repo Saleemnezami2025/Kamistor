@@ -627,12 +627,12 @@ export default function ProductDetails() {
                 <div className="space-y-1.5 rounded-md border border-rose-100 px-4 py-3 text-sm">
                   <p className="flex items-start gap-2 text-ink">
                     <Truck className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" aria-hidden="true" />
-                    <span>Arrives <strong>{window.label}</strong> with standard US shipping</span>
+                    <span>Arrives <strong>{window.label}</strong> in the US</span>
                   </p>
                   <p className="pl-6 text-ink-soft">
                     {product.vendor_name
                       ? `Ships from ${product.vendor_location || 'the seller'} inside the US — no customs or import duties.`
-                      : 'Ships from Sacramento, California — no customs or import duties.'}
+                      : 'Ships worldwide from our workshop in India. Shipping is worked out at checkout for your country; import duties, if any, are paid on delivery.'}
                   </p>
                   {season && (
                     <p className="pl-6 font-semibold text-rose-700">Order by {season.byLabel} for {season.name}.</p>

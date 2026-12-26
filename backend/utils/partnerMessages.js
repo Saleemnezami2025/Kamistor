@@ -5,6 +5,17 @@
 const LANGS = ['en', 'fa', 'ps', 'ur'];
 const LOCALES = { en: 'en-US', fa: 'fa-AF-u-ca-gregory-nu-latn', ps: 'ps-AF-u-ca-gregory-nu-latn', ur: 'ur-PK-u-ca-gregory-nu-latn' };
 const cleanLang = (l) => (LANGS.includes(l) ? l : 'en');
+
+// Fabric, colour, collar and sleeve words in the tailor's language (one list shared with the Atelier app)
+let WORDS = {};
+try { WORDS = require('../../frontend/src/lib/i18n/garment-words.json'); } catch { /* backend deployed alone: English words */ }
+const wordKey = (v) => String(v || '').replace(/\(.*?\)/g, '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+const word = (v, lang) => {
+  if (v === undefined || v === null || v === '') return v;
+  const row = WORDS[wordKey(v)];
+  return row ? (row[LANGS.indexOf(lang)] || row[0]) : String(v).replace(/_/g, ' ');
+};
+const WORD_VARS = ['color', 'fabric', 'collar', 'sleeve'];
 const usd = (n) => `$${Number(n || 0).toFixed(2)}`;
 const monthName = (period, lang) => {
   try {
@@ -139,6 +150,8 @@ function messageFor(key, lang, vars = {}) {
   const m = MESSAGES[key];
   if (!m) return null;
   const l = cleanLang(lang);
+  vars = { ...vars };
+  for (const k of WORD_VARS) if (k in vars) vars[k] = word(vars[k], l);
   const pick = (part) => {
     const x = part[l] ?? part.en;
     return typeof x === 'function' ? x(vars) : x;
